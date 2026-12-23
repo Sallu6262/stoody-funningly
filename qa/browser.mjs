@@ -37,10 +37,17 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
       assert.ok(colors>20,'Missing software-rendered scene')
     }
     await snap('start')
+    // Simulate losing the local server once the menu is visible.
+    const offlineStart=engine===chromium&&width===1280
+    if(offlineStart)await page.context().setOffline(true)
     await click('start')
     await snap('story')
     await click('next')
     await kind('drive')
+    if(offlineStart){
+      await page.context().setOffline(false)
+      console.log('PASS practice start offline after title')
+    }
     await page.waitForTimeout(600)
     await snap('drive')
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)

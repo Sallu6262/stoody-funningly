@@ -174,6 +174,12 @@ export class Adventure {
     } catch(error) {
       console.warn('Run unavailable',error.name)
       this.closeFilm()
+      if(!this.session.assessed){
+        this.dialog('error','Practice edition','Couldn’t open practice',
+          'Reload the game to try again. If a saved run won’t open, choose New run from the title screen.',
+          'Reload game',()=>location.reload())
+        return
+      }
       this.dialog('error','Connection interrupted','Run unavailable',this.session.previous?'Check your connection. The existing deadline still applies.':'The session expired or the exam service is unavailable.','Try again',()=>this.send(this.session.previous?'read':'start'),'Back to title',()=>location.reload())
     } finally {
       this.busy=false
