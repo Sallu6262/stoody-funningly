@@ -9,7 +9,7 @@ const origin='http://127.0.0.1:4173'
 const browser=await engine.launch(engine===chromium?{args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']}:{})
 let failures=0
 for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
-  const page=await browser.newPage({viewport:{width,height},hasTouch:width<900,serviceWorkers:'block',reducedMotion:'reduce'})
+  const page=await browser.newPage({viewport:{width,height},hasTouch:width<900,serviceWorkers:'block',reducedMotion:width===1280&&engine===chromium?'no-preference':'reduce'})
   page.setDefaultTimeout(18000)
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
@@ -36,7 +36,10 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
     if(width===1280){
       await page.keyboard.down('w')
       await page.waitForFunction(()=>fixture.vehicle.speed>1)
+      await kind('brief')
       await page.keyboard.up('w')
+      await click('next')
+      await kind('drive')
       await page.keyboard.press('r')
     }else if(engine===chromium){
       const cdp=await page.context().newCDPSession(page)
@@ -48,18 +51,25 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
       await click('reset-car')
     }
     if(width===1280||width===390){
-      await travel(0,-10)
+      if(width!==1280)await travel(0,-10)
       await page.waitForTimeout(500)
       assert.equal(await page.locator('#action').isVisible(),false)
       const sites=[[-28,-13],[4,29.8],[29,-5]]
       for(const [i,pos] of sites.entries()){
-        await travel(...pos)
-        await kind('brief')
-        await click('next')
+        if(i!==0||width!==1280){
+          await travel(...pos)
+          await kind('brief')
+          await click('next')
+        }
         await travel(0,-10)
         await kind('paper')
         if(i===0){
           await snap('paper')
+          await click('close')
+          await page.waitForTimeout(350)
+          assert.equal(await page.evaluate(()=>fixture.adventure.kind),'drive')
+          await click('action')
+          await kind('paper')
           await page.locator('input[value="6 flashes"]').check()
           await click('next')
           await page.waitForFunction(()=>document.getElementById('feedback').textContent.length>0)
@@ -74,12 +84,23 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
       await travel(7.8,14)
       await page.locator('#action').waitFor()
       await click('action')
+      if(width===1280&&engine===chromium){
+        await page.waitForFunction(()=>fixture.world.rescue.train.rescueTime>=2.7)
+        await snap('rescue')
+      }
       await kind('won')
       await snap('won')
+      await page.reload({waitUntil:'domcontentloaded',timeout:30000})
+      await click('start')
+      await kind('won')
       await click('next')
       await kind('drive')
+      await page.waitForTimeout(800)
+      assert.deepEqual(await page.evaluate(()=>fixture.world.rescue.unlocked),[false,false,false])
+      await click('watch')
       await page.evaluate(()=>{fixture.adventure.session.run.due=Date.now()-100})
       await kind('failed')
+      assert.equal(await page.locator('#cinema').isVisible(),false)
       await snap('failed')
       await page.reload({waitUntil:'domcontentloaded',timeout:30000})
       await click('start')

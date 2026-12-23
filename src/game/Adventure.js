@@ -240,6 +240,7 @@ export class Adventure {
     }
     if(won){
       this.rail.train.beginRescue()
+      if(restored||this.game.reduced)this.rail.train.rescueTime=3
       const run=this.session.run
       for(let i=0;i<3;i++){
         if(restored||this.game.reduced)this.rail.unlock(i)
@@ -249,12 +250,18 @@ export class Adventure {
           this.game.audio.tone(520+i*135,.24)
         },i*280)
       }
-      setTimeout(complete,this.game.reduced||restored?40:3500)
+      if(restored||this.game.reduced)complete()
+      else this.onSafe=complete
     } else if(restored||this.game.reduced)complete()
     else this.rail.train.timeout(complete)
   }
   update(now) {
     const s=this.session.run
+    if(this.onSafe&&this.rail.train.rescueTime>=3.5){
+      const complete=this.onSafe
+      this.onSafe=null
+      complete()
+    }
     if(!s||this.kind==='ending'||['failed','won'].includes(s.phase))return
     const left=this.session.remaining()
     if(this.kind!=='error'&&!this.busy&&((left<=0&&s.phase!=='review')||(s.phase==='review'&&now>=this.poll)))this.send('read')

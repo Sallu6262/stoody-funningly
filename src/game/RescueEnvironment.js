@@ -189,6 +189,9 @@ export class RescueEnvironment {
     group.position.set(this.captivePosition.x, this.captivePosition.y, 0)
     this.scene.add(group)
     this.captiveGroup = group
+    this.addCollider([3.2,1.65,1.4],[4.7,9,.72],'safe-zone')
+    this.trainBody=this.addCollider([6.5,2.6,3.2],[-39,9,1.6],'railway')
+    this.trainBody.type=CANNON.Body.KINEMATIC
 
     this.hero = makeSalman()
     this.hero.position.set(-.7,0,.51)
@@ -292,6 +295,8 @@ export class RescueEnvironment {
       this.beacons[i].position.z = 2.8 + Math.sin(elapsed * 1.4 + i) * 0.10
     }
     this.train.update(delta)
+    this.trainBody.position.x=this.train.group.visible?this.train.group.position.x:-60
+    this.trainBody.aabbNeedsUpdate=true
     const t=this.train.rescueTime
     if(this.train.phase==='rescue'){
       const f=THREE.MathUtils.smoothstep(t,.78,1.85)

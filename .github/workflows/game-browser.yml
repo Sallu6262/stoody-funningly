@@ -4,6 +4,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  statuses: read
 concurrency:
   group: game-browser-${{ github.ref }}
   cancel-in-progress: true
@@ -33,6 +34,21 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           MOZ_WEBRENDER: "1"
+      - if: matrix.engine == 'chromium' && github.event.pull_request.head.repo.full_name == github.repository
+        name: Check isolated Netlify preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.number }}
+        run: |
+          for i in {1..12}; do
+            url=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq '.statuses[] | select(.state=="success") | .target_url' | grep -E "^https://deploy-preview-$PR--[a-z0-9-]+\.netlify\.app/?$" | head -n1 || true)
+            if [ -n "$url" ]; then break; fi
+            sleep 5
+          done
+          test -n "$url"
+          unset GH_TOKEN
+          PREVIEW_URL="$url" node qa/preview.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:

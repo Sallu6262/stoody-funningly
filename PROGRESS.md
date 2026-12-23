@@ -9,3 +9,7 @@ Added a pure grading and run engine with version checks, synthetic practice set 
 ## Adventure checkpoint
 Browser baseline on 983f1ba, Actions 51337516729. Chromium and Firefox confirmed missing retry on refresh. WebKit reached gameplay but reload timed out. Road winding was inverted. Core CI passed on 572c842.
 Implemented unified clock, three keys, protected review, private import and new Sheets adapter, movement, new character and accessible dialogs. Regression suite now asserts retry and successful rescue. Waiting for browser screenshots and review. Production remains blocked pending staging verification and explicit approval.
+
+
+## Gameplay and performance checkpoint
+All browser matrix jobs passed on 5e9ae5f, Actions 51339863340. Synthetic station positions used for travel. Second review identified stale recovery and replay callbacks. Fixed on da2fbe0 and added replay regression. Profile via Actions 51340871537. Next check real movement to Signal Point, cinematic timing and the deployed practice version, then complete the synthetic workbook and controls matrix. No production access.
