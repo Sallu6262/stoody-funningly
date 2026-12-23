@@ -1,216 +1,67 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#102e34" />
-    <meta name="description" content="A lightweight low-poly driving world by Salman & Wajeha." />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Salman & Wajeha — Open Road</title>
-  </head>
-  <body>
-    <main id="game" aria-label="Salman and Wajeha Open Road driving game">
-      <canvas id="game-canvas" tabindex="-1" aria-label="3D driving world"></canvas>
-
-      <section class="intro" id="intro" aria-labelledby="game-title">
-        <div class="intro__eyebrow">A LITTLE WORLD BY</div>
-        <h1 id="game-title"><span>Salman</span> <i>&amp;</i> <span>Wajeha</span></h1>
-        <p>Open Road</p>
-        <button id="start-button" type="button">
-          <span>Start your engine</span>
-          <small><span class="keyboard-label">WASD / ARROWS TO DRIVE</span><span class="touch-label">DRAG ANYWHERE TO DRIVE</span></small>
-        </button>
-        <div class="intro__tip"><span class="keyboard-label">Space brakes · Shift boosts · H honks · L mutes · R resets</span><span class="touch-label">One finger drives · Two fingers move the camera · Tap the car to hop</span></div>
-      </section>
-
-      <aside class="hud" aria-live="polite">
-        <div class="hud__brand">S<span>&amp;</span>W</div>
-        <div class="hud__speed"><strong id="speed">000</strong><span>KM/H</span></div>
-        <div class="hud__status"><i></i><span id="status">READY</span></div>
-      </aside>
-
-      <div class="hint" id="hint">Wide circuit • checkpoints use the short access roads</div>
-
-      <aside class="mission-hud" id="mission-hud" aria-live="polite">
-        <span>FIRST MISSION</span>
-        <strong>Reach Signal Point</strong>
-        <b id="waypoint-distance">-- m</b>
-      </aside>
-
-      <aside class="timer-hud" id="timer-hud" aria-live="polite">
-        <div>
-          <span id="timer-checkpoint">CHECKPOINT 1</span>
-          <strong id="timer-value">05:00</strong>
-          <small id="timer-state">TRAIN APPROACHING</small>
-        </div>
-        <button id="timer-end" type="button" title="Testing control: immediately finish the active countdown">End timer</button>
-      </aside>
-
-      <aside class="codes-wallet" id="codes-wallet" aria-label="Collected lock codes">
-        <span>COLLECTED CODES</span>
-        <div>
-          <button type="button" data-copy-code="1" disabled>Lock 1: —</button>
-          <button type="button" data-copy-code="2" disabled>Lock 2: —</button>
-          <button type="button" data-copy-code="3" disabled>Lock 3: —</button>
-        </div>
-      </aside>
-
-      <div class="route-tools">
-        <button class="train-view-open" id="train-view-open" type="button" aria-haspopup="dialog" aria-controls="train-video-dialog">
-          <span class="train-view-open__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 10h14M12 3v7M8 18l-2 3m10-3 2 3M8 21h8"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></svg>
-          </span>
-          <span class="train-view-open__label"><small>RAILWAY CINEMA</small><span>Where's the Train?</span></span>
-          <span class="train-view-open__play" aria-hidden="true">▶</span>
-        </button>
-
-        <aside class="minimap-shell" id="minimap-shell" aria-label="Route map">
-          <div><span>ROUTE</span><b>01</b></div>
-          <canvas id="minimap" width="184" height="184"></canvas>
-          <small>Hidden locations appear when discovered</small>
-        </aside>
-      </div>
-
-      <dialog class="train-video-dialog" id="train-video-dialog" aria-labelledby="train-video-title">
-        <div class="train-video-dialog__header">
-          <div><span>RAILWAY CINEMA</span><h2 id="train-video-title">Where's the Train?</h2></div>
-          <button class="train-video-dialog__close" id="train-view-close" type="button" aria-label="Close train video" autofocus><span aria-hidden="true">×</span></button>
-        </div>
-        <video id="train-video" controls playsinline preload="none" aria-label="Where's the Train? video" data-src="/assets/train-cinema.mp4"></video>
-        <p class="train-video-dialog__error" id="train-video-error" role="status" hidden>The video could not load. Close this window and try again.</p>
-      </dialog>
-
-      <section class="train-view" id="train-view" aria-label="Live train view" aria-live="polite">
-        <div class="train-view__frame">
-          <span>LIVE TUNNEL CAMERA</span>
-          <strong id="train-view-status">TRAIN WAITING IN THE DARK</strong>
-          <small>Two placeholder drivers are visible through the front windows.</small>
-        </div>
-      </section>
-
-      <section class="story-layer" id="story-layer" aria-live="polite">
-        <button class="cinematic-skip" id="cinematic-skip" type="button">Skip cinematic</button>
-        <div class="cinematic-caption" id="cinematic-caption">THREE LOCKS. ONE CHANCE.</div>
-
-        <article class="story-panel" id="story-panel" role="dialog" aria-modal="true" aria-labelledby="story-title">
-          <span class="story-panel__eyebrow" id="story-eyebrow">AN URGENT MESSAGE</span>
-          <h2 id="story-title">Your friend is trapped</h2>
-          <p id="story-text"></p>
-          <form class="clue-form" id="clue-form" hidden>
-            <label id="clue-prompt" for="clue-input"></label>
-            <input id="clue-input" type="text" autocomplete="off" autocapitalize="none" enterkeyhint="done" maxlength="80" />
-            <output id="clue-error"></output>
-          </form>
-          <footer>
-            <button class="story-panel__skip" id="story-skip" type="button">Skip to clue</button>
-            <button class="story-panel__continue" id="story-continue" type="button">Continue</button>
-          </footer>
-        </article>
-      </section>
-
-      <section class="puzzle-layer" id="puzzle-layer" aria-live="polite">
-        <article class="puzzle-panel" role="dialog" aria-modal="true" aria-labelledby="puzzle-title">
-          <header>
-            <div>
-              <span>ANSWER SUBMISSION</span>
-              <h2 id="puzzle-title">Checkpoint 1 response</h2>
-            </div>
-            <button id="puzzle-close" type="button" aria-label="Close answer form">×</button>
-          </header>
-          <p class="puzzle-panel__intro" id="puzzle-intro"></p>
-          <form id="puzzle-form">
-            <div class="puzzle-fields" id="puzzle-fields"></div>
-            <output class="puzzle-form__feedback" id="puzzle-form-feedback"></output>
-            <footer>
-              <small>Your work is sent for examiner review. Answers are not graded in the browser.</small>
-              <button id="puzzle-submit" type="submit">Submit for approval</button>
-            </footer>
-          </form>
-        </article>
-      </section>
-
-      <aside class="approval-status" id="approval-status" aria-live="polite">
-        <i></i>
-        <div>
-          <span id="approval-eyebrow">EXAMINER STATUS</span>
-          <strong id="approval-title">Awaiting Examiner's Approval</strong>
-          <p id="approval-message">You can keep exploring while your work is reviewed.</p>
-          <small id="approval-player"></small>
-        </div>
-        <button id="approval-action" type="button">Check now</button>
-      </aside>
-
-      <section class="failure-layer" id="failure-layer" aria-live="assertive">
-        <article role="dialog" aria-modal="true" aria-labelledby="failure-title">
-          <span>MISSION FAILED</span>
-          <h2 id="failure-title">Time ran out</h2>
-          <p id="failure-message"></p>
-          <button id="failure-retry" type="button">Retry current paper</button>
-        </article>
-      </section>
-
-      <section class="success-layer" id="success-layer" aria-live="polite">
-        <article role="dialog" aria-modal="true">
-          <span>RESCUE COMPLETE</span>
-          <h2>All three locks are open</h2>
-          <p>All three papers were approved, every lock opened, and your friend is safe.</p>
-          <small>Salman &amp; Wajeha · Mission complete</small>
-        </article>
-      </section>
-
-      <section class="station-controls" id="station-controls" aria-label="Answer submission station">
-        <button id="station-open" type="button">
-          <span>Answer Station</span>
-          <small>PRESS E TO OPEN</small>
-        </button>
-      </section>
-
-      <section class="rescue-controls" id="rescue-controls" aria-label="Rescue lock console">
-        <button class="rescue-controls__toggle" id="rescue-toggle" type="button">
-          <span>Lock console</span>
-          <small>PRESS E • 0/3 OPEN</small>
-        </button>
-        <div class="lock-console" id="lock-console" aria-hidden="true">
-          <header>
-            <div><strong>Rescue locks</strong><span>Enter each code separately</span></div>
-            <button id="rescue-close" type="button" aria-label="Close lock console">×</button>
-          </header>
-          <form data-lock-form="0">
-            <label for="lock-code-1"><b>1</b> Lock one</label>
-            <input id="lock-code-1" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Enter code" />
-            <button type="submit">Unlock</button>
-            <output>Locked</output>
-          </form>
-          <form data-lock-form="1">
-            <label for="lock-code-2"><b>2</b> Lock two</label>
-            <input id="lock-code-2" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Enter code" />
-            <button type="submit">Unlock</button>
-            <output>Locked</output>
-          </form>
-          <form data-lock-form="2">
-            <label for="lock-code-3"><b>3</b> Lock three</label>
-            <input id="lock-code-3" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Enter code" />
-            <button type="submit">Unlock</button>
-            <output>Locked</output>
-          </form>
-        </div>
-      </section>
-
-      <p class="touch-drive-hint" id="touch-drive-hint">Drag to drive <span>Two fingers: camera &amp; zoom · Tap the car: hop</span></p>
-      <div class="drive-toolbar">
-        <button class="sound-toggle" id="sound-toggle" type="button" aria-label="Mute music and sound effects" aria-pressed="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 8H3v8h3l5 4V4Z"/><path class="sound-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-slash" d="m15 9 6 6m0-6-6 6"/></svg>
-          <span id="sound-label">Sound on</span>
-        </button>
-        <div class="touch-actions" aria-label="Car actions">
-          <button id="touch-honk" type="button" aria-label="Honk horn" title="Honk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h5l6-5v14l-6-5H5v-4Zm3 4v5h4l-2-5m9-6v8"/></svg></button>
-          <button id="touch-reset" type="button" aria-label="Reset car and camera" title="Unstuck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8a8 8 0 1 1-1 7M5 3v5h5"/></svg></button>
-        </div>
-      </div>
-      <audio id="background-music" preload="none" loop data-src="/audio/sudo.mp3"></audio>
-
-      <noscript>This experience needs JavaScript enabled.</noscript>
-    </main>
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102634">
+<meta name="description" content="Race the railway through a miniature valley. Solve three exam quests and bring Salman home.">
+<title>Save Salman · Valley Railway</title>
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+<symbol id="key" viewBox="0 0 32 32"><path d="M14 17a8 8 0 1 1 4 4L9 30H3v-6z" fill="currentColor"/><circle cx="22" cy="10" r="3" fill="#142e3b"/></symbol>
+<symbol id="train" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="16" rx="4"/><path d="M4 11h16M12 3v8M8 18l-3 4m11-4 3 4M8 14v.5m8-.5v.5"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 3v7h7"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="slash" d="M16 9l6 6m0-6-6 6"/></symbol>
+</svg>
+<main>
+<canvas id="game-canvas" tabindex="-1" aria-label="Three-dimensional railway valley"></canvas>
+<section id="welcome">
+<div class="cover">
+<div class="ticket"><svg><use href="#train"/></svg> Valley Railway <i></i> No. 03</div>
+<h1>Save<br><em>Salman</em></h1>
+<p>Three keys. One train. Race across the valley and solve the questions to free Salman.</p>
+<button class="primary" id="start">Start adventure <b>→</b></button>
+<button class="link" id="new" hidden>Start a new run</button>
+<small id="mode">Practice edition · 6 minutes</small>
+</div>
+</section>
+<div id="play" hidden>
+<section class="route"><canvas id="map" width="300" height="300" aria-label="Route and train map"></canvas>
+<div><small id="leg">Quest 1 / 3</small><strong id="target"></strong><span id="direction"></span></div></section>
+<section class="clock"><svg><use href="#train"/></svg><div><small id="clock-label">Train arrives</small><strong id="time">06:00</strong></div></section>
+<section id="keys" aria-label="Keys collected"></section>
+<div class="tools">
+<button id="watch" aria-label="Play train story" title="Play train story"><svg><use href="#train"/></svg></button>
+<button id="reset-car" aria-label="Reset car and camera" title="Reset car (R)"><svg><use href="#reset"/></svg></button>
+<button id="horn" aria-label="Horn">Beep</button>
+</div>
+<div id="gauge"><strong id="speed">0</strong> km/h</div>
+<div id="touch-drive-hint">Drag to drive · Pinch to zoom</div>
+<div id="pedals"><button id="brake">Brake</button><button id="boost">Boost</button></div>
+<div id="keyboard"><kbd>WASD</kbd> Drive　<kbd>Space</kbd> Brake　<kbd>Shift</kbd> Boost　<kbd>R</kbd> Reset</div>
+<button id="action" class="primary" hidden></button>
+<div id="toast" role="status" hidden></div>
+</div>
+<button id="sound-toggle" aria-label="Mute"><svg><use href="#speaker"/></svg><span id="sound-label">Sound on</span></button>
+<dialog id="panel" aria-labelledby="title">
+<div class="sheet">
+<div class="bar"><small id="eyebrow"></small><strong id="inside"></strong><button id="close" aria-label="Close">×</button></div>
+<img id="portrait" width="115" height="113" alt="Salman" hidden>
+<h2 id="title"></h2><p id="body"></p>
+<form id="response">
+<div id="questions"></div>
+<p id="feedback" role="status"></p>
+<button id="next" class="primary"></button>
+<button type="button" class="link" id="secondary" hidden></button>
+</form>
+</div>
+</dialog>
+<dialog id="cinema"><div class="bar"><small>Rayyan &amp; Umair · Railway cinema</small><button id="exit-video" aria-label="Close film">×</button></div>
+<video id="train-video" preload="none" playsinline controls></video><p id="video-note">The countdown continues during the film.</p></dialog>
+<audio id="background-music" loop preload="none"></audio>
+<noscript>Enable JavaScript to play Save Salman.</noscript>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>

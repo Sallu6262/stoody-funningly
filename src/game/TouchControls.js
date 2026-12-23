@@ -86,11 +86,11 @@ export class TouchControls {
           float outline = max(edgesOutline, step(progressSDF, 0.05) * direction);
           if (outline < 0.001) discard;
           float fill = max(edgesFill, progressFill);
-          gl_FragColor = vec4(vec3(fill * (progress >= 0.999 ? 1.5 : 1.0)), outline * 0.35 + fill * 0.65);
+          gl_FragColor = vec4(mix(vec3(0.04,0.15,0.19),vec3(1.,0.77,0.23),fill), outline * 0.35 + fill * 0.65);
         }
       `
     })
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 4.8, 20), material)
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 4.8, 64), material)
     this.ring.name = 'touch-drive-joystick'
     this.ring.renderOrder = 10
     this.ring.visible = false
@@ -140,7 +140,7 @@ export class TouchControls {
       if (!this.pointers.has(event.pointerId)) return
       if (event.type === 'pointerup' && this.active && this.tapCandidate && this.game.vehicle.hop()) this.game.audio.playHop()
       this.pointers.delete(event.pointerId)
-      this.active = false
+      this.active = this.pointers.size === 1 && event.type === "pointerup"
       this.progress = 0
       this.input = getJoystickInput(0, 0, 0)
       this.tapCandidate = false

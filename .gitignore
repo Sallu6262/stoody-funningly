@@ -6,3 +6,7 @@ dist/
 .env.*
 !.env.example
 .netlify/
+
+.private/
+evidence/
+*.exam.json

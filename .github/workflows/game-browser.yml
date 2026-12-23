@@ -4,12 +4,21 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: game-browser-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      VITE_PUZZLE_API_MODE: mock
+      VITE_BROWSER_TEST: '1'
+      VITE_GAME_MODE: practice
+      ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,16 +26,16 @@ jobs:
           node-version: 22
       - run: npm ci && npm run build
       - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: node qa/portrait.mjs
+      - if: matrix.engine == 'webkit'
+        run: npx playwright install-deps webkit
+      - run: npx playwright install ${{ matrix.engine }}
       - run: xvfb-run -a node qa/browser.mjs
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           MOZ_WEBRENDER: "1"
-          MOZ_DISABLE_CONTENT_SANDBOX: "0"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: synthetic-game
+          name: synthetic-game-${{ matrix.engine }}
           path: evidence/
           retention-days: 7

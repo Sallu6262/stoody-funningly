@@ -24,7 +24,7 @@ export class SoundManager {
     this.musicPending = false
     this.musicBlocked = false
     this.failedFiles = []
-    try { this.muted = localStorage.getItem('sw-racing-muted') === 'true' } catch {}
+    try { this.muted = localStorage.getItem('valley-muted') === 'true' } catch {}
     this.button.addEventListener('click', () => this.toggleMute())
     document.addEventListener('pointerdown', (event) => {
       if (!this.started) return
@@ -96,20 +96,7 @@ export class SoundManager {
   }
 
   playMusic() {
-    if (!this.context || this.muted || this.hidden || this.videoOpen || this.musicPending || !this.music.paused) return
-    if (!this.music.getAttribute('src')) this.music.src = this.music.dataset.src
-    this.musicPending = true
-    this.music.play().then(() => {
-      this.musicBlocked = false
-    }).catch((error) => {
-      this.musicBlocked = error.name === 'NotAllowedError'
-    }).finally(() => {
-      this.musicPending = false
-      // Opening a video / backgrounding the page during loading must not
-      // let a late play() promise restart the music behind it.
-      if (this.muted || this.hidden || this.videoOpen) this.music.pause()
-      this.updateButton()
-    })
+    // The melody follows the run, scheduled by the audio clock in update().
   }
 
   makeLoop(key) {
@@ -215,7 +202,7 @@ export class SoundManager {
     this.musicBlocked = false
     this.video.muted = this.muted
     this.master?.gain.setTargetAtTime(this.muted || this.hidden || this.videoOpen ? 0 : 0.8, this.context.currentTime, 0.03)
-    try { localStorage.setItem('sw-racing-muted', String(this.muted)) } catch {}
+    try { localStorage.setItem('valley-muted', String(this.muted)) } catch {}
     if (this.muted) this.music.pause()
     else this.unlock()
     this.updateButton()
@@ -254,7 +241,7 @@ export class SoundManager {
     if (train.phase === 'crashing' && this.lastTrainPhase !== 'crashing') {
       this.tone(392, 0.9, 0.16)
       this.tone(494, 0.9, 0.1)
-      this.collision(12, 'metal')
+      this.honk()
     }
     if (train.phase === 'failed' && this.lastTrainPhase !== 'failed') {
       for (const [index, frequency] of [220, 174, 130].entries()) this.tone(frequency, 0.3, 0.1, index * 0.18, frequency * 0.8, 'triangle')
@@ -263,14 +250,23 @@ export class SoundManager {
     const second = Math.ceil(train.remainingSeconds)
     if (approaching && second <= 10 && second > 0 && second !== this.lastSecond) this.tone(880, 0.08, 0.07)
     this.lastSecond = second
-    const puzzleState = game.puzzles.state
+    if(!quiet && now >= (this.nextNote || 0) && game.started && driving){
+      const score=[293.66,440,493.88,587.33,440,369.99,329.63,440,261.63,392,493.88,523.25,440,392,329.63,246.94]
+      const beat=this.beat || 0
+      const pitch=score[beat%score.length]
+      this.tone(pitch,.44,.037)
+      if(beat%4===0)this.tone(pitch*.5,1.2,.036,0,pitch*.5,'triangle')
+      this.beat=beat+1
+      this.nextNote=now+.48
+    }
+    const puzzleState = game.adventure.session.run?.phase
     if (puzzleState !== this.lastPuzzleState) {
-      if (puzzleState === 'approved') [523, 659, 784].forEach((note, i) => this.tone(note, 0.24, 0.08, i * 0.12))
+      if (puzzleState === 'rescue') [523, 659, 784].forEach((note, i) => this.tone(note, 0.24, 0.08, i * 0.12))
       if (puzzleState === 'rejected') this.tone(330, 0.24, 0.09, 0, 220)
       this.lastPuzzleState = puzzleState
     }
-    if (game.puzzles.completed && !this.wasCompleted) [523, 659, 784, 1046].forEach((note, i) => this.tone(note, 0.5, 0.1, i * 0.15))
-    this.wasCompleted = game.puzzles.completed
+    if ((puzzleState==='won') && !this.wasCompleted) [523, 659, 784, 1046].forEach((note, i) => this.tone(note, 0.5, 0.1, i * 0.15))
+    this.wasCompleted = (puzzleState==='won')
   }
 
   getState() {

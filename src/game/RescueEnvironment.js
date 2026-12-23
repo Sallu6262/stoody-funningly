@@ -1,31 +1,9 @@
 import * as THREE from 'three'
 import CANNON from 'cannon'
-import { RESCUE_CONFIG } from './rescueConfig.js'
+import { makeSalman } from './Salman.js'
 import { TrainController } from './TrainController.js'
 
 const dummy = new THREE.Object3D()
-
-function faceTexture() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 256
-  const context = canvas.getContext('2d')
-  context.fillStyle = '#f2b995'
-  context.fillRect(0, 0, 256, 256)
-  context.fillStyle = '#173a3f'
-  context.beginPath()
-  context.arc(82, 105, 13, 0, Math.PI * 2)
-  context.arc(174, 105, 13, 0, Math.PI * 2)
-  context.fill()
-  context.lineWidth = 9
-  context.lineCap = 'round'
-  context.beginPath()
-  context.arc(128, 146, 43, 0.18, Math.PI - 0.18)
-  context.stroke()
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
-}
 
 function numberTexture(number) {
   const canvas = document.createElement('canvas')
@@ -59,7 +37,7 @@ export class RescueEnvironment {
     this.addLabel = addLabel
     this.locks = []
     this.consoleLights = []
-    this.unlocked = Array.from({ length: RESCUE_CONFIG.lockCount }, () => false)
+    this.unlocked = Array.from({ length: 3 }, () => false)
     this.captivePosition = Object.freeze({ x: 4.5, y: 9 })
     this.beacons = []
     this.locations = [
@@ -84,6 +62,7 @@ export class RescueEnvironment {
       captivePosition: this.captivePosition
     })
     this.buildPuzzleSites()
+    this.buildStation()
   }
 
   mesh(geometry, material, position = [0, 0, 0], rotation = [0, 0, 0], parent = this.scene) {
@@ -116,6 +95,39 @@ export class RescueEnvironment {
       surface.castShadow = false
       this.mesh(new THREE.BoxGeometry(...road.stripeSize), this.materials.cream, road.stripe)
     }
+  }
+
+  buildStation() {
+    const x=0,y=-8
+    const world=this, materials=this.materials
+    const road = world.mesh(new THREE.BoxGeometry(6.8, 10.5, 0.07), materials.road, [x, y - 5.1, 0.045])
+    road.castShadow = false
+    world.mesh(new THREE.BoxGeometry(0.12, 7.0, 0.025), materials.cream, [x, y - 5.2, 0.09])
+    const pad = world.mesh(new THREE.CylinderGeometry(2.65, 2.65, 0.11, 24), materials.teal, [x, y, 0.08], [Math.PI / 2, 0, 0])
+    pad.receiveShadow = true
+    const ring = world.mesh(new THREE.RingGeometry(1.95, 2.28, 28), materials.cream, [x, y, 0.15])
+    ring.castShadow = false
+
+    world.addStaticBox([0.30, 0.30, 2.8], [x - 2.15, y + 0.7, 1.4], materials.ink, { type: 'answer-station' })
+    world.addStaticBox([0.30, 0.30, 2.8], [x + 2.15, y + 0.7, 1.4], materials.ink, { type: 'answer-station' })
+    world.addStaticBox([4.8, 1.4, 0.28], [x, y + 0.7, 2.75], materials.orange, { type: 'answer-station' })
+    world.addStaticBox([1.2, 0.7, 1.0], [x, y + 1.55, 0.52], materials.ink, { type: 'answer-station-console' })
+    world.addLabel('Answer Station', 'Deliver your answers here', [x, y + 0.45, 3.35], [4.7, 1.55], ['#173a3f', '#70d6c9'])
+  }
+
+  resetLocks() {
+    this.ties.visible=true
+    this.hero.position.set(-.7,0,.51)
+    this.hero.quaternion.copy(this.restRotation)
+    this.hero.userData.arms[1].rotation.y=0
+    this.locks.forEach((lock,i)=>{
+      lock.visible=true
+      lock.userData.material.color.setHex(0xffc857)
+      lock.userData.shackle.rotation.z=0
+      if(this.unlocked[i])lock.position.z-=.08
+      this.unlocked[i]=false
+      this.consoleLights[i].color.setHex(0xff9958)
+    })
   }
 
   buildTracks() {
@@ -178,23 +190,21 @@ export class RescueEnvironment {
     this.scene.add(group)
     this.captiveGroup = group
 
-    this.mesh(new THREE.BoxGeometry(1.05, 0.62, 0.30), this.materials.pink, [0, 0, 0.43], [0, 0, 0], group)
-    this.mesh(new THREE.SphereGeometry(0.34, 12, 8), this.skinMaterial, [0.77, 0, 0.48], [0, 0, 0], group)
-
-    const limbGeometry = new THREE.CylinderGeometry(0.10, 0.12, 1.14, 7)
-    this.mesh(limbGeometry, this.skinMaterial, [0.05, -0.62, 0.40], [0, 0, 0], group)
-    this.mesh(limbGeometry, this.skinMaterial, [0.05, 0.62, 0.40], [0, 0, 0], group)
-    this.mesh(limbGeometry, this.materials.ink, [-0.83, -0.18, 0.38], [0, 0, Math.PI / 2], group)
-    this.mesh(limbGeometry, this.materials.ink, [-0.83, 0.18, 0.38], [0, 0, Math.PI / 2], group)
-
-    const face = this.mesh(new THREE.CircleGeometry(0.235, 24), new THREE.MeshBasicMaterial({ map: faceTexture() }), [0.77, 0, 0.755], [0, 0, 0], group)
-    face.castShadow = false
-
-    const ropeMaterial = new THREE.MeshStandardMaterial({ color: 0xefe0b5, roughness: 1 })
-    for (const y of [-0.72, 0.72]) this.mesh(new THREE.TorusGeometry(0.15, 0.045, 6, 14), ropeMaterial, [0.05, y, 0.52], [Math.PI / 2, 0, 0], group)
-    this.mesh(new THREE.TorusGeometry(0.28, 0.05, 6, 16), ropeMaterial, [-1.02, 0, 0.51], [0, Math.PI / 2, 0], group)
-
-    const lockPositions = [[0.05, -0.78, 0.73], [0.05, 0.78, 0.73], [-1.08, 0, 0.72]]
+    this.hero = makeSalman()
+    this.hero.position.set(-.7,0,.51)
+    this.hero.rotation.y=Math.PI/2
+    this.hero.rotation.z=0
+    this.hero.rotation.order='YXZ'
+    this.hero.rotation.x=-Math.PI/2
+    group.add(this.hero)
+    this.restRotation=this.hero.quaternion.clone()
+    this.restRotation.setFromEuler(new THREE.Euler(-Math.PI/2,0,-Math.PI/2,'ZXY'))
+    this.hero.quaternion.copy(this.restRotation)
+    this.upright=new THREE.Quaternion()
+    this.ties = new THREE.Group()
+    group.add(this.ties)
+    for(const x of [-.42,.27]) this.mesh(new THREE.TorusGeometry(.33,.04,6,16),this.materials.cream,[x,0,.54],[0,Math.PI/2,0],this.ties)
+    const lockPositions = [[-.65,-.44,.88],[0,-.44,.88],[.65,-.44,.88]]
     lockPositions.forEach((position, index) => this.buildLock(group, position, index))
 
     this.addStaticBox([1.25, 0.85, 0.95], [7.8, 12.0, 0.48], this.materials.ink, { type: 'console' })
@@ -203,7 +213,7 @@ export class RescueEnvironment {
       this.mesh(new THREE.SphereGeometry(0.11, 8, 6), lightMaterial, [7.45 + i * 0.35, 11.55, 0.92])
       this.consoleLights.push(lightMaterial)
     }
-    this.addLabel('Lock Console', 'Stop nearby • press E', [7.8, 12.0, 2.0], [3.8, 1.3], ['#173a3f', '#ffc857'])
+    this.addLabel('Lock Console', 'Stop here to rescue', [7.8, 12.0, 2.0], [3.8, 1.3], ['#173a3f', '#ffc857'])
   }
 
   buildLock(parent, position, index) {
@@ -282,12 +292,21 @@ export class RescueEnvironment {
       this.beacons[i].position.z = 2.8 + Math.sin(elapsed * 1.4 + i) * 0.10
     }
     this.train.update(delta)
+    const t=this.train.rescueTime
+    if(this.train.phase==='rescue'){
+      const f=THREE.MathUtils.smoothstep(t,.78,1.85)
+      this.locks.forEach((l,i)=>{l.visible=t<.48+i*.28})
+      this.ties.visible=t<.92
+      this.hero.position.set(-.7*(1-f),-2.15*THREE.MathUtils.smoothstep(t,1.48,2.7),.51*(1-f)+Math.sin(f*Math.PI)*.35)
+      this.hero.quaternion.copy(this.restRotation).slerp(this.upright,f)
+      this.hero.userData.arms[1].rotation.y=-f*(2.2+Math.sin(t*10)*.32)
+    }
   }
 
   getState() {
     return {
       tunnel: { x: -28, y: 9, secondX: 31, sealed: true, trainVisible: this.train.group.visible },
-      captive: { ...this.captivePosition, lockCount: 3, unlocked: [...this.unlocked], placeholderFace: true },
+      captive: { ...this.captivePosition, lockCount: 3, unlocked: [...this.unlocked], placeholderFace: false },
       locations: this.locations.map((location) => ({ ...location })),
       train: this.train.getState()
     }

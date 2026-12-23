@@ -5,3 +5,7 @@ Baseline revision 7fa4070. Cloud shell unavailable after session limit. Added is
 
 ## Rules and content checkpoint
 Added a pure grading and run engine with version checks, synthetic practice set and regression tests. Automatic review flagged scope of preview settings and retry assertion. Scoped deployment contexts, pending the new browser journey. Approved illustrated asset only. Original photographs excluded.
+
+## Adventure checkpoint
+Browser baseline on 983f1ba, Actions 51337516729. Chromium and Firefox confirmed missing retry on refresh. WebKit reached gameplay but reload timed out. Road winding was inverted. Core CI passed on 572c842.
+Implemented unified clock, three keys, protected review, private import and new Sheets adapter, movement, new character and accessible dialogs. Regression suite now asserts retry and successful rescue. Waiting for browser screenshots and review. Production remains blocked pending staging verification and explicit approval.

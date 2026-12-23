@@ -37,8 +37,8 @@ export class Vehicle {
     })
     this.body.allowSleep = false
     this.body.addShape(
-      new CANNON.Box(new CANNON.Vec3(1.46, 0.55, 0.22)),
-      new CANNON.Vec3(-0.04, 0, 0.22)
+      new CANNON.Box(new CANNON.Vec3(1.72, 0.71, 0.22)),
+      new CANNON.Vec3(0.13, 0, 0.22)
     )
     this.body.position.set(-9, -18, 0.55)
     this.body.gameType = 'player'
@@ -116,7 +116,7 @@ export class Vehicle {
     const forward = this.throttle > 0
     const backward = this.throttle < 0
 
-    if (forward && (this.forwardSpeed < maxForward || this.forwardSpeed < 0)) {
+    if (!input.brake && forward && (this.forwardSpeed < maxForward || this.forwardSpeed < 0)) {
       engine = -forwardForce * this.throttle
     } else if (backward && (this.forwardSpeed > -9 || this.forwardSpeed > 0)) {
       engine = this.forwardSpeed > 1.4 ? 0 : 310 * Math.abs(this.throttle)
