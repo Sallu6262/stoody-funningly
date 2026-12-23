@@ -16,5 +16,5 @@ const url = await page.evaluate(async data => {
   return c.toDataURL('image/webp',0.89).split(',')[1]
 },readFileSync('art/salman.png','base64'))
 writeFileSync('public/assets/salman.webp', Buffer.from(url,'base64'))
-for(const chunk of url.match(/.{1,3000}/g)) console.log('ART '+chunk)
+
 await browser.close()

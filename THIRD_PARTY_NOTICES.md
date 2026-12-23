@@ -1,6 +1,6 @@
 # Third-party notices
 
-This project intentionally credits the foundations it reuses. Salman & Wajeha is the identity of this adaptation, not a claim of authorship over the referenced open-source work.
+Save Salman includes work under the licenses below.
 
 ## Folio 2019
 
@@ -62,13 +62,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-### Kounine — Sudo
-
-The background music `public/audio/sudo.mp3` is **Sudo** by Kounine, created for Bruno Simon's portfolio. The music has its own explicit CC0 1.0 Universal dedication in `static/sounds/musics/license.md`, included unchanged as `public/audio/MUSIC-LICENSE.md`.
-
-- Artist credit: https://bruno-simon.com/ (Behind the scene → Musics)
-- Track: https://github.com/brunosimon/folio-2025/blob/41046b57eeed8d156d9c3fd7fa259900baef7816/static/sounds/musics/Sudo.mp3
-- License: https://creativecommons.org/publicdomain/zero/1.0/
+The current music is synthesized in the game. The original background recording is no longer distributed.
 
 ## Airsup Lab procedural F1 geometry
 

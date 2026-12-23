@@ -111,7 +111,7 @@ export class Adventure {
     this.kind='drive'
     $('panel').close()
     this.game.canvas.focus()
-    this.near=false
+    this.near=this.distance()<=4.6
     this.lastHud=0
   }
   drawKeys(count) {
@@ -132,8 +132,8 @@ export class Adventure {
       }
       if(type==='start'||type==='retry'||!prior){
         this.draft={}
-        this.game.reset()
         this.game.started=true
+        this.game.reset()
         $('welcome').hidden=true
         $('play').hidden=false
         this.rail.train.resetForPaper()
@@ -240,7 +240,15 @@ export class Adventure {
     }
     if(won){
       this.rail.train.beginRescue()
-      for(let i=0;i<3;i++) setTimeout(()=>{this.rail.unlock(i);this.game.audio.tone(520+i*135,.24)},this.game.reduced?0:i*280)
+      const run=this.session.run
+      for(let i=0;i<3;i++){
+        if(restored||this.game.reduced)this.rail.unlock(i)
+        else setTimeout(()=>{
+          if(this.session.run!==run)return
+          this.rail.unlock(i)
+          this.game.audio.tone(520+i*135,.24)
+        },i*280)
+      }
       setTimeout(complete,this.game.reduced||restored?40:3500)
     } else if(restored||this.game.reduced)complete()
     else this.rail.train.timeout(complete)

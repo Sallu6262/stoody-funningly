@@ -36,7 +36,8 @@ export class Session {
         ? newRun(practice,Date.now(),String(Date.now()))
         : transition(prior,practice,event,Date.now())
     }
-    try { localStorage.setItem(storageKey,JSON.stringify(assessed ? true : this.run)) } catch {}
+    this.previous = assessed ? true : this.run
+    try { localStorage.setItem(storageKey,JSON.stringify(this.previous)) } catch {}
     return this.run
   }
   remaining() {

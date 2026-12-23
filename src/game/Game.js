@@ -13,8 +13,8 @@ export class Game {
     this.lastCollisionAt = 0
     this.lastFrame = performance.now()
     this.elapsed = 0
-    this.fps = 60
-    this.frameSamples = []
+    this.slowFrames = 0
+    this.quality = 1
     this.transientStatusUntil = 0
     this.input = { forward: false, backward: false, left: false, right: false, brake: false, boost: false }
     this.cameraOrbitOffset = 0
@@ -66,6 +66,9 @@ export class Game {
       groundMaterial: this.world.groundMaterial,
       onCollision: (impact, type) => this.handleCollision(impact, type)
     })
+    this.contact=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x0c242e,transparent:true,opacity:.32,depthWrite:false}))
+    this.contact.scale.set(2,1,1)
+    this.scene.add(this.contact)
     this.audio=new SoundManager()
     this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
     this.touchControls=new TouchControls(this)
@@ -136,9 +139,9 @@ export class Game {
       b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>this.input[key]=false
     }
   }
-  reset(){
+  reset(yaw=Math.atan2(5,-22.5)){
     this.pauseDriving()
-    this.vehicle.reset()
+    this.vehicle.reset(undefined,yaw)
     this.cameraOrbitOffset=0
     this.cameraZoom=this.touchControls.touchMode?1.48:1.18
     this.cameraElevation=this.touchControls.touchMode?6.7:4.1
@@ -146,7 +149,7 @@ export class Game {
     this.canvas.focus()
   }
   isDrivingBlocked(){
-    return !this.started||this.adventure?.kind!=='drive'||document.getElementById('cinema').open
+    return !this.started||this.adventure?.busy||this.adventure?.kind!=='drive'||document.getElementById('cinema').open
   }
   pauseDriving() {
     for (const key of Object.keys(this.input)) this.input[key] = false
@@ -176,15 +179,15 @@ export class Game {
       const portrait=camera.aspect<.88
       const motion=this.reduced?0:Math.sin(this.elapsed*.35)*.36
       camera.position.set(-3.8+motion,-23.4,portrait?4.1:3.15)
-      camera.fov=portrait?55:41
+      camera.fov=portrait?61:41
       camera.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.196,portrait?-innerHeight*.22:0,innerWidth,innerHeight)
       camera.lookAt(-9,-18,.72)
       return
     }
     if(camera.view?.enabled) camera.clearViewOffset()
     const train=this.world.rescue.train
-    if(this.adventure?.kind==='ending'&&!this.reduced){
-      if(train.phase==='crashing')return train.applyCinematicCamera(camera,this.cameraTarget,delta)
+    if(['ending','failed','won'].includes(this.adventure?.kind)&&!this.reduced){
+      if(['crashing','failed'].includes(train.phase))return train.applyCinematicCamera(camera,this.cameraTarget,delta)
       if(train.phase==='rescue'){
         camera.position.lerp(this.cameraDesiredPosition.set(7.9,3.8,3.1),1-Math.exp(-delta*6))
         camera.lookAt(4.5,8.1,1.1)
@@ -221,7 +224,7 @@ export class Game {
     const height = window.innerHeight
     const compact = width <= 720 || window.matchMedia('(pointer: coarse)').matches
     const maxDpr = compact ? 1.15 : 1.5
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr)*this.quality)
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
@@ -236,6 +239,15 @@ export class Game {
     this.elapsed+=delta
     this.touchControls.update()
     if(!this.isDrivingBlocked()){
+      if(this.quality>.55){
+        this.slowFrames=Math.max(0,this.slowFrames+(delta>(this.compactDevice ? .036:.023)?1:-1))
+        if(this.slowFrames>=24){
+          this.quality=this.quality===1 ? .76:.55
+          this.slowFrames=0
+          this.renderer.shadowMap.enabled=false
+          this.resize()
+        }
+      }
       const input=this.touchControls.active?{...this.touchControls.input,brake:this.input.brake,boost:this.input.boost}:this.input
       this.accumulator+=delta
       while(this.accumulator>=1/60){
@@ -245,6 +257,10 @@ export class Game {
       }
     }
     this.vehicle.syncVisuals()
+    this.contact.visible=!this.renderer.shadowMap.enabled
+    this.contact.position.copy(this.vehicle.position)
+    this.contact.position.z=.11
+    this.contact.rotation.z=this.vehicle.model.rotation.z
     this.world.update(this.elapsed,delta)
     this.adventure.update(time)
     this.updateCamera(delta)
