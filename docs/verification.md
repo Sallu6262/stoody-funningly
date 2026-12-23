@@ -32,3 +32,16 @@ Initial transfer and cold readiness met the 750 KB and 3 s budgets. Mobile viewp
 ## Review disposition
 
 The PR's automatic reviewer identified Netlify preview scope, the old retry assertion, active session recovery, stale victory callbacks, missing audio permissions in the smoke check and a failed retry after a network interruption. The branch addresses each. Verify the current jobs on the PR before release. See [progress](../PROGRESS.md).
+
+## Software renderer follow-up
+
+[Five-minute profiles at fa9c720](https://github.com/Sallu6262/stoody-funningly/actions/runs/51410198539) used the same driving pattern and network settings on GitHub-hosted Linux runners. With SwiftShader available the game selected the CPU renderer. The HUD stays at display resolution. The 3D scene uses flat lighting and a capped drawing buffer. FPS counts drawn frames. The p95 column measures the 95th percentile of animation callback intervals.
+
+| Viewport | Scene buffer | Initial bytes | Median cold | Median warm | FPS | p95 interval |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1280 × 720 | 742 × 418 | 218,691 | 498 ms | 248 ms | 60.0 | 16.7 ms |
+| 390 × 844 | 378 × 819 | 218,691 | 562 ms | 280 ms | 60.0 | 16.7 ms |
+
+Both viewport runs met the frame, transfer and loading budgets on those runners. A separate 1920 × 1080 local Chromium route used the practice build without test globals. A controller followed the minimap and speedometer using keyboard events. It reached victory. Direct canvas writes sampled with the dialog closed had a 16.7 ms median and 24 ms p95, including transitions. This shorter test exceeded 20 ms p95 and used a different measurement method. Physical hardware and hosted workbook checks are still open.
+
+[Browser jobs](https://github.com/Sallu6262/stoody-funningly/actions/runs/51410198361) passed on Chromium, Firefox and WebKit. [CI](https://github.com/Sallu6262/stoody-funningly/actions/runs/51410198631) passed 16 tests and the assessed build. Additional local Chromium runs with WebGL disabled successfully drove the route using keyboard events and emulated touch. A separate WebGL run connected the assessed build to a loopback gateway and the Apps Script code using an in-memory workbook. It verified the secure HttpOnly cookie, progress through reload and a three-key win using position fixtures.
