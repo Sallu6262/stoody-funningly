@@ -31,6 +31,8 @@ try{
       starts++
       run=newRun(set,now,'synthetic')
     }else run=transition(run,set,event,now)
+    // The second retry reaches the server. Lose only the acknowledgement.
+    if(event.type==='retry'&&retries===2)return route.abort()
     // Lose the first response after the examiner queue already received it.
     if(event.type==='submit'&&++submits===1)return route.abort()
     return route.fulfill({json:{now,run,set:publicSet(set)}})
@@ -97,12 +99,26 @@ try{
   await kind('failed')
   assert.equal(await page.innerText('#next'),'Retry')
   await click('next')
+  await kind('error')
+  assert.equal(run.phase,'drive')
+  await click('next')
   await kind('drive')
+  assert.equal(await page.locator('#play').isVisible(),true)
+  assert.equal(await page.locator('#brake').isVisible(),true)
+  assert.equal(await page.evaluate(()=>fixture.world.rescue.train.phase),'tracking')
+  assert.equal(await page.locator('.earned').count(),1)
   assert.equal(run.keys,1)
   assert.equal(retries,2)
+  // Verify the recovered train can time out normally and a normal retry works.
+  run.due=Date.now()-100
+  await page.evaluate(()=>{fixture.adventure.session.run.due=Date.now()-100})
+  await kind('failed')
+  await click('next')
+  await kind('drive')
+  assert.equal(retries,3)
   assert.equal(starts,1)
   assert.deepEqual(errors,[])
-  console.log('PASS interrupted retry after animated failure and recovery with one key')
+  console.log('PASS retry dropped before and after commit, visible controls, one key, subsequent failure and retry')
   console.log('PASS assessed recovery, blocked storage/media, duplicate submit, paused review, rejection and approval')
 } finally {
   await browser.close()

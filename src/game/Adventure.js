@@ -133,7 +133,11 @@ export class Adventure {
         if(this.kind==='review') $('feedback').textContent='Still under review.'
         return
       }
-      if(type==='start'||type==='retry'||!prior){
+      // A response may be lost after the server committed a start or retry.
+      // Reconcile the actual state, including the hidden HUD and stopped train.
+      const terminal=phase=>phase==='failed'||phase==='won'
+      const resumeActive=prior&&terminal(prior.phase)&&!terminal(s.phase)
+      if(!prior||prior.id!==s.id||resumeActive||type==='start'||type==='retry'){
         this.draft=Object.create(null)
         this.game.started=true
         this.game.reset()
@@ -150,7 +154,7 @@ export class Adventure {
       $('target').textContent=s.phase==='review'?'Awaiting examiner':this.destination.name
       $('action').hidden=true
       this.lastHud=0
-      if(s.phase==='failed'||s.phase==='won')return this.finish(s.phase,type==='read'&&(!prior||prior.phase===s.phase))
+      if(s.phase==='failed'||s.phase==='won')return this.finish(s.phase,type==='read'&&(!prior||prior.phase===s.phase||prior.id!==s.id))
       if(s.phase==='review'){
         this.draft=Object.create(null)
         if(!s.feedback)this.dialog('review','Sent to examiner','Clock paused','Your answer is under review. Explore the valley while you wait.','Explore',()=>this.drive(),'Check now',()=>this.send('read'))
