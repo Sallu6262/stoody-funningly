@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 export const config = {
   path:'/api/run',
-  rateLimit:{windowLimit:60,windowSize:60,aggregateBy:['ip']}
+  rateLimit:{windowLimit:600,windowSize:60,aggregateBy:['ip']}
 }
 const reply = (status, data, cookie) => Response.json(data, {status, headers:{
   'Cache-Control':'private, no-store',

@@ -6,7 +6,7 @@ const engine={chromium,firefox,webkit}[process.env.ENGINE||'chromium']
 mkdirSync('evidence',{recursive:true})
 const server=await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true}})
 const origin='http://127.0.0.1:4173'
-const browser=await engine.launch(engine===chromium?{args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']}:{})
+const browser=await engine.launch(engine===chromium?{args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']}:engine===firefox?{firefoxUserPrefs:{'webgl.force-enabled':true,'webgl.disabled':false,'gfx.webrender.software':true}}:{})
 let failures=0
 for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<900,serviceWorkers:'block',reducedMotion:width===1280&&engine===chromium?'no-preference':'reduce'})
@@ -14,7 +14,7 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   page.on('console',msg=>{if(msg.type()==='error')console.log('ERROR',msg.text().slice(0,350))})
-  await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort())
+  await page.route('**/*',route=>(route.request().url().startsWith(origin+'/')||route.request().url().startsWith('blob:'+origin+'/'))?route.continue():route.abort())
   const snap=async name=>{
     const file=engine.name()+'-'+width+'-'+name
     const bytes=await page.screenshot({path:'evidence/'+file+'.jpg',type:'jpeg',quality:68,timeout:9000})

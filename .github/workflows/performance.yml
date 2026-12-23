@@ -1,13 +1,13 @@
 name: Driving performance
 on:
   pull_request:
-    paths:
-      - 'qa/measure.mjs'
-      - '.github/workflows/performance.yml'
+    types: [labeled]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   profile:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'performance'
     strategy:
       matrix:
         width: [1280,390]

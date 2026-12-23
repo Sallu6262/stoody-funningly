@@ -85,6 +85,8 @@ export class Adventure {
     this.kind=kind
     this.proceed=proceed
     this.other=other
+    $('clue').hidden=kind!=='intro'
+    $('clue').open=false
     $('panel').dataset.kind=kind
     $('eyebrow').textContent=tag
     $('title').textContent=title

@@ -50,6 +50,7 @@
 <div class="bar"><small id="eyebrow"></small><strong id="inside"></strong><button id="close" aria-label="Close">×</button></div>
 <img id="portrait" width="115" height="113" alt="Salman" hidden>
 <h2 id="title"></h2><p id="body"></p>
+<details id="clue" hidden><summary>Opening clue</summary><p>Where the western road bends, look for a striped signal and two lights. Follow the gold dot on your map.</p></details>
 <form id="response">
 <div id="questions"></div>
 <p id="feedback" role="status"></p>
@@ -59,8 +60,8 @@
 </div>
 </dialog>
 <dialog id="cinema"><div class="bar"><small>Rayyan &amp; Umair · Railway cinema</small><button id="exit-video" aria-label="Close film">×</button></div>
-<video id="train-video" preload="none" playsinline controls></video><p id="video-note">The countdown continues during the film.</p></dialog>
-<audio id="background-music" loop preload="none"></audio>
+<video id="train-video" preload="none" playsinline controls><track kind="captions" label="English" srclang="en" src="/assets/cab.vtt" default></video><p id="video-note">The countdown continues during the film.</p></dialog>
+
 <noscript>Enable JavaScript to play Save Salman.</noscript>
 </main>
 <script type="module" src="/src/main.js"></script>

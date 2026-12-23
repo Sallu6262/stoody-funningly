@@ -189,8 +189,10 @@ export class Game {
     if(['ending','failed','won'].includes(this.adventure?.kind)&&!this.reduced){
       if(['crashing','failed'].includes(train.phase))return train.applyCinematicCamera(camera,this.cameraTarget,delta)
       if(train.phase==='rescue'){
-        camera.position.lerp(this.cameraDesiredPosition.set(7.9,3.8,3.1),1-Math.exp(-delta*6))
-        camera.lookAt(4.5,8.1,1.1)
+        const f=THREE.MathUtils.smoothstep(train.rescueTime,1.1,2.7)
+        const wide=camera.aspect<.8?1.7:0
+        camera.position.lerp(this.cameraDesiredPosition.set(6.7-.55*f,3.75-wide,3.5-1.45*f),1-Math.exp(-delta*7))
+        camera.lookAt(4.5,9-2.15*f,.82+.35*f)
         return
       }
     }

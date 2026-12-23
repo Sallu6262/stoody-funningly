@@ -8,7 +8,6 @@ export class SoundManager {
   constructor() {
     this.button = document.querySelector('#sound-toggle')
     this.label = document.querySelector('#sound-label')
-    this.music = document.querySelector('#background-music')
     this.video = document.querySelector('#train-video')
     this.buffers = {}
     this.loops = {}
@@ -21,8 +20,6 @@ export class SoundManager {
     this.lastSecond = 0
     this.lastTrainPhase = 'idle'
     this.lastPuzzleState = 'idle'
-    this.musicPending = false
-    this.musicBlocked = false
     this.failedFiles = []
     try { this.muted = localStorage.getItem('valley-muted') === 'true' } catch {}
     this.button.addEventListener('click', () => this.toggleMute())
@@ -34,7 +31,6 @@ export class SoundManager {
     document.addEventListener('visibilitychange', () => {
       this.hidden = document.hidden
       if (this.hidden) {
-        this.music.pause()
         this.context?.suspend().catch(() => {})
       } else if (this.started) this.unlock()
     })
@@ -46,14 +42,11 @@ export class SoundManager {
     this.unlock()
   }
 
-  // Called directly within the start/touch gesture so Safari can unlock both
-  // Web Audio effects and the streaming music element without autoplay hacks.
   unlock() {
     if (!this.started || this.muted || this.hidden) return
     if (!this.context) this.initialize()
     if (!this.context) return
     if (this.context.state !== 'running') this.context.resume().catch(() => {})
-    this.playMusic()
   }
 
   initialize() {
@@ -73,11 +66,6 @@ export class SoundManager {
       this.effects = context.createGain()
       this.effects.gain.value = 0.75
       this.effects.connect(this.compressor)
-      this.musicGain = context.createGain()
-      this.musicGain.gain.value = 0.19
-      this.musicSource = context.createMediaElementSource(this.music)
-      this.musicSource.connect(this.musicGain)
-      this.musicGain.connect(this.compressor)
       this.makeNoiseLoops()
       this.loading = Promise.allSettled(Object.entries(SOUND_FILES).map(async ([key, file]) => {
         try {
@@ -95,9 +83,7 @@ export class SoundManager {
     }
   }
 
-  playMusic() {
-    // The melody follows the run, scheduled by the audio clock in update().
-  }
+
 
   makeLoop(key) {
     const source = this.context.createBufferSource()
@@ -192,19 +178,15 @@ export class SoundManager {
   setVideoOpen(open) {
     this.videoOpen = open
     this.master?.gain.setTargetAtTime(open || this.muted || this.hidden ? 0 : 0.8, this.context.currentTime, 0.03)
-    if (open) this.music.pause()
-    else if (this.started) this.playMusic()
   }
 
   toggleMute() {
     // If an iOS autoplay prompt needs another tap, that tap enables audio.
-    this.muted = this.musicBlocked ? false : !this.muted
-    this.musicBlocked = false
+    this.muted = !this.muted
     this.video.muted = this.muted
     this.master?.gain.setTargetAtTime(this.muted || this.hidden || this.videoOpen ? 0 : 0.8, this.context.currentTime, 0.03)
     try { localStorage.setItem('valley-muted', String(this.muted)) } catch {}
-    if (this.muted) this.music.pause()
-    else this.unlock()
+    if (!this.muted) this.unlock()
     this.updateButton()
   }
 
@@ -212,7 +194,7 @@ export class SoundManager {
     this.button.setAttribute('aria-pressed', String(!this.muted))
     this.button.setAttribute('aria-label', this.muted ? 'Unmute music and sound effects' : 'Mute music and sound effects')
     this.button.classList.toggle('is-muted', this.muted)
-    this.label.textContent = this.musicBlocked ? 'Tap for sound' : this.muted ? 'Sound off' : 'Sound on'
+    this.label.textContent = this.muted ? 'Sound off' : 'Sound on'
   }
 
   update(game) {
@@ -231,7 +213,6 @@ export class SoundManager {
     this.setLoop('road', driving ? speed * 0.14 : 0, 0.65 + speed * 1.1)
     const skid = vehicle.braking ? speed * 0.16 : Math.max(0, Math.abs(vehicle.steering) - 0.16) * speed * 0.25
     this.setLoop('skid', driving ? skid : 0, 0.8 + speed * 0.5)
-    this.musicGain.gain.setTargetAtTime(game.isDrivingBlocked() ? 0.105 : 0.19, now, 0.2)
     if (vehicle.boosting && !this.wasBoosting) this.tone(180, 0.36, 0.08, 0, 950, 'triangle')
     this.wasBoosting = vehicle.boosting
 
@@ -273,7 +254,6 @@ export class SoundManager {
     return {
       started: this.started, muted: this.muted, contextState: this.context?.state || 'not-started',
       loaded: Object.keys(this.buffers), failedFiles: [...this.failedFiles],
-      musicPlaying: !this.music.paused, musicTime: this.music.currentTime, musicBlocked: this.musicBlocked,
       videoOpen: this.videoOpen, hitCount: this.hitCount,
       engineRate: this.loops.engine?.source.playbackRate.value || 0,
       engineGain: this.loops.engine?.gain.gain.value || 0,

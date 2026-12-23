@@ -105,4 +105,4 @@ The locomotive used by the countdown/timeout animation in `public/assets/locomot
 
 - Three.js 0.164.1 — MIT License, Copyright © 2010-2024 three.js authors
 - Cannon.js 0.6.2 — MIT License, Copyright © 2012-2016 Stefan Hedman and cannon.js authors
-- Vite 5.4.11 (build tooling only) — MIT License, Copyright © 2019-present Evan You and Vite contributors
+- Vite 7.3.8 (build tooling only) — MIT License, Copyright © 2019-present Evan You and Vite contributors

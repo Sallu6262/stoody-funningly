@@ -203,7 +203,7 @@ export class RescueEnvironment {
     this.restRotation=this.hero.quaternion.clone()
     this.restRotation.setFromEuler(new THREE.Euler(-Math.PI/2,0,-Math.PI/2,'ZXY'))
     this.hero.quaternion.copy(this.restRotation)
-    this.upright=new THREE.Quaternion()
+    this.upright=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),.39)
     this.ties = new THREE.Group()
     group.add(this.ties)
     for(const x of [-.42,.27]) this.mesh(new THREE.TorusGeometry(.33,.04,6,16),this.materials.cream,[x,0,.54],[0,Math.PI/2,0],this.ties)
@@ -216,7 +216,7 @@ export class RescueEnvironment {
       this.mesh(new THREE.SphereGeometry(0.11, 8, 6), lightMaterial, [7.45 + i * 0.35, 11.55, 0.92])
       this.consoleLights.push(lightMaterial)
     }
-    this.addLabel('Lock Console', 'Stop here to rescue', [7.8, 12.0, 2.0], [3.8, 1.3], ['#173a3f', '#ffc857'])
+    this.addLabel('Rescue Siding', 'Stop here to rescue', [7.8, 12.0, 2.0], [3.8, 1.3], ['#173a3f', '#ffc857'])
   }
 
   buildLock(parent, position, index) {
@@ -304,7 +304,7 @@ export class RescueEnvironment {
       this.ties.visible=t<.92
       this.hero.position.set(-.7*(1-f),-2.15*THREE.MathUtils.smoothstep(t,1.48,2.7),.51*(1-f)+Math.sin(f*Math.PI)*.35)
       this.hero.quaternion.copy(this.restRotation).slerp(this.upright,f)
-      this.hero.userData.arms[1].rotation.y=-f*(2.2+Math.sin(t*10)*.32)
+      this.hero.userData.arms[1].rotation.y=-f*(2.57+Math.sin(t*10)*.32)
     }
   }
 

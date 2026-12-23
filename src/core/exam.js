@@ -61,7 +61,7 @@ export function grade(q, answers) {
     Object.keys(answers).length === enabled.length && JSON.stringify(answers).length <= 15000, 'Invalid answer fields')
   let earned = 0, possible = 0
   for (const f of enabled) {
-    const a = Object.hasOwn(answers,f.id) ? answers[f.id] : null
+    const a = Object.prototype.hasOwnProperty.call(answers,f.id) ? answers[f.id] : null
     requireValue(validText(a, f.limit ?? 500), 'Complete every answer')
     if (f.type === 'mcq') requireValue(f.options.includes(a), 'Invalid choice')
     if (f.type === 'number') requireValue(Number.isFinite(Number(a)), 'Invalid number')

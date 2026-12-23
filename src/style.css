@@ -130,3 +130,6 @@ h1{font-size:15vh;margin:12px 0}
 #map{width:64px;height:64px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+#clue summary{padding:13px 0;cursor:pointer;color:#006966;font-weight:bold}
+h2{overflow-wrap:anywhere}

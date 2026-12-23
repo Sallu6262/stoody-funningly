@@ -9,7 +9,9 @@ try{
   p.on('pageerror',e=>errors.push(e.message))
   await p.route('**/*',route=>{
     const req=route.request(), url=new URL(req.url())
-    if(req.method()==='GET'&&url.origin===origin&&(/^\/assets\/[\w.-]+$/.test(url.pathname)||['/','/favicon.svg'].includes(url.pathname)))return route.continue()
+    if(req.method()==='GET'&&url.origin===origin&&(/^\/(?:assets|audio)\/[\w.-]+$/.test(url.pathname)||['/','/favicon.svg'].includes(url.pathname)))return route.continue()
+    // Keep the Netlify preview toolbar out of synthetic sessions.
+    if(url.origin===origin&&url.pathname==='/.netlify/scripts/cdp')return route.abort()
     blocked.push(url.pathname)
     return route.abort()
   })

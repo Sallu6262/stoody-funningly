@@ -40,6 +40,7 @@ export class Vehicle {
       new CANNON.Box(new CANNON.Vec3(1.72, 0.71, 0.22)),
       new CANNON.Vec3(0.13, 0, 0.22)
     )
+    this.body.addShape(new CANNON.Box(new CANNON.Vec3(.37,.85,.09)),new CANNON.Vec3(2.19,0,.015))
     this.body.position.set(-9, -18, 0.55)
     this.body.gameType = 'player'
 

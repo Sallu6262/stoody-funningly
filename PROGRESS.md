@@ -13,3 +13,6 @@ Implemented unified clock, three keys, protected review, private import and new 
 
 ## Gameplay and performance checkpoint
 All browser matrix jobs passed on 5e9ae5f, Actions 51339863340. Synthetic station positions used for travel. Second review identified stale recovery and replay callbacks. Fixed on da2fbe0 and added replay regression. Profile via Actions 51340871537. Next check real movement to Signal Point, cinematic timing and the deployed practice version, then complete the synthetic workbook and controls matrix. No production access.
+
+## Exam and asset verification
+Reviewed the original ten-second cab clip visually and by ear on 4d9e600. It contains a whistle, laughter and clapping, with no spoken lines. Added matching caption track. Resolved the Vite dependency tree with npm on Node 22. The isolated audit returned zero known vulnerabilities for the updated lock at check time. Added a loopback-free in-memory Apps Script and gateway simulation for 30 players, version changes, manual marking and duplicate submission, and actual Cannon distance comparisons. Results pending.
