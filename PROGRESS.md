@@ -16,3 +16,6 @@ All browser matrix jobs passed on 5e9ae5f, Actions 51339863340. Synthetic statio
 
 ## Exam and asset verification
 Reviewed the original ten-second cab clip visually and by ear on 4d9e600. It contains a whistle, laughter and clapping, with no spoken lines. Added matching caption track. Resolved the Vite dependency tree with npm on Node 22. The isolated audit returned zero known vulnerabilities for the updated lock at check time. Added a loopback-free in-memory Apps Script and gateway simulation for 30 players, version changes, manual marking and duplicate submission, and actual Cannon distance comparisons. Results pending.
+
+## Rendering checkpoint
+12 tests and assessed build passed on 42284ad. Scripted physics at 30/60/120 Hz produced identical distances in metres (7.689 accelerating, 13.169 coasting, 0.524 braking). First Actions profile 51340871537 used SwiftShader at 10 Mbps and 100 ms latency. Compressed initial transfer was 214,490 bytes. Median cold readiness was 691 ms on desktop and 606 ms at phone width. Sustained FPS was 18.7 / 26.9 with p95 116.8 / 99.9 ms. Both missed frame targets on software rendering. Added static batch with vertex lighting for slow frames and distance based train detail. Remeasure with one extra animation frame before recording ready. Physical phones and desktop GPU verification still outstanding.

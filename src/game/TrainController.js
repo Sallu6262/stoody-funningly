@@ -147,6 +147,7 @@ export class TrainController {
         child.castShadow = true
         child.receiveShadow = true
       })
+      this.asset=asset
       this.visual.add(asset)
       this.placeholder.visible = false
       this.assetLoaded = true

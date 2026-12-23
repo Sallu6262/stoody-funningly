@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { bakeScenery } from './bakeScenery.js'
 import CANNON from 'cannon'
 import { World } from './World.js'
 import { Vehicle } from './Vehicle.js'
@@ -37,7 +38,7 @@ export class Game {
     this.camera.position.set(-13, -11, 6.2)
     this.cameraTarget = new THREE.Vector3(-4, -1, 0.7)
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !matchMedia("(pointer:coarse)").matches, powerPreference: 'high-performance' })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.05
@@ -60,6 +61,7 @@ export class Game {
 
     this.addLights()
     this.world = new World(this.scene, this.physics)
+    this.scenery=this.scene.children.slice()
     this.vehicle = new Vehicle({
       scene: this.scene,
       world: this.physics,
@@ -226,7 +228,8 @@ export class Game {
     const height = window.innerHeight
     const compact = width <= 720 || window.matchMedia('(pointer: coarse)').matches
     const maxDpr = compact ? 1.15 : 1.5
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr)*this.quality)
+    const density=Math.min(Math.max(window.devicePixelRatio,compact?1:1.18),maxDpr)
+    this.renderer.setPixelRatio(this.quality===1?density:Math.max(.5,density*this.quality))
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
@@ -241,10 +244,11 @@ export class Game {
     this.elapsed+=delta
     this.touchControls.update()
     if(!this.isDrivingBlocked()){
-      if(this.quality>.55){
+      if(this.quality>.48){
         this.slowFrames=Math.max(0,this.slowFrames+(delta>(this.compactDevice ? .036:.023)?1:-1))
         if(this.slowFrames>=24){
-          this.quality=this.quality===1 ? .76:.55
+          if(this.quality===1)bakeScenery(this.scene,this.world,this.scenery)
+          this.quality=this.quality===1 ? .78:.48
           this.slowFrames=0
           this.renderer.shadowMap.enabled=false
           this.resize()
@@ -267,6 +271,12 @@ export class Game {
     this.adventure.update(time)
     this.updateCamera(delta)
     this.audio.update(this)
+    const train=this.world.rescue.train
+    if(train.assetLoaded){
+      const detailed=train.group.position.distanceTo(this.camera.position)<26||this.adventure.kind==='ending'
+      train.asset.visible=detailed
+      train.placeholder.visible=!detailed
+    }
     this.renderer.render(this.scene,this.camera)
   }
 }

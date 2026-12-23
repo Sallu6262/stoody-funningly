@@ -23,7 +23,7 @@ for(let i=0;i<5;i++){
   await cdp.send('Network.enable')
   await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:100,downloadThroughput:1250000,uploadThroughput:1250000})
   await page.addInitScript(()=>{
-    const poll=()=>{if(window.fixture?.elapsed>0)window.readyTime=performance.now();else requestAnimationFrame(poll)}
+    const poll=()=>{if(window.fixture?.elapsed>0)requestAnimationFrame(()=>window.readyTime=performance.now());else requestAnimationFrame(poll)}
     requestAnimationFrame(poll)
   })
   for(const warm of [false,true]){
@@ -41,6 +41,7 @@ for(let i=0;i<5;i++){
   await page.waitForFunction(()=>fixture.adventure.kind==='drive')
   const metrics=await page.evaluate(async()=>{
     const game=fixture
+    let distance=0
     const intervals=[]
     const t0=performance.now()
     let last=t0,lastReset=t0
@@ -48,7 +49,7 @@ for(let i=0;i<5;i++){
     game.input.forward=true
     while(last-t0<300000){
       const t=await new Promise(requestAnimationFrame)
-      if(t>last)intervals.push(t-last)
+      if(t>last){intervals.push(t-last);distance+=Math.abs(game.vehicle.forwardSpeed)*(t-last)/1000}
       last=t
       if(t-lastReset>4500){
         game.reset(0)
@@ -59,7 +60,7 @@ for(let i=0;i<5;i++){
     }
     if(game.adventure.kind!=='drive')throw Error('Benchmark left driving mode')
     intervals.sort((a,b)=>a-b)
-    return {ms:last-t0,fps:intervals.length*1000/(last-t0),p95:intervals[Math.floor(.95*intervals.length)],phase:game.adventure.session.run.phase,renderer:game.renderer.info.render}
+    return {distance,quality:game.quality,ms:last-t0,fps:intervals.length*1000/(last-t0),p95:intervals[Math.floor(.95*intervals.length)],phase:game.adventure.session.run.phase,renderer:game.renderer.info.render}
   })
   Object.assign(result,metrics)
 }
