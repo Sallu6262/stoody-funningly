@@ -8,7 +8,6 @@ export class SoundManager {
   constructor() {
     this.button = document.querySelector('#sound-toggle')
     this.label = document.querySelector('#sound-label')
-    this.music = document.querySelector('#background-music')
     this.video = document.querySelector('#train-video')
     this.buffers = {}
     this.loops = {}
@@ -21,10 +20,8 @@ export class SoundManager {
     this.lastSecond = 0
     this.lastTrainPhase = 'idle'
     this.lastPuzzleState = 'idle'
-    this.musicPending = false
-    this.musicBlocked = false
     this.failedFiles = []
-    try { this.muted = localStorage.getItem('sw-racing-muted') === 'true' } catch {}
+    try { this.muted = localStorage.getItem('valley-muted') === 'true' } catch {}
     this.button.addEventListener('click', () => this.toggleMute())
     document.addEventListener('pointerdown', (event) => {
       if (!this.started) return
@@ -34,7 +31,6 @@ export class SoundManager {
     document.addEventListener('visibilitychange', () => {
       this.hidden = document.hidden
       if (this.hidden) {
-        this.music.pause()
         this.context?.suspend().catch(() => {})
       } else if (this.started) this.unlock()
     })
@@ -46,14 +42,11 @@ export class SoundManager {
     this.unlock()
   }
 
-  // Called directly within the start/touch gesture so Safari can unlock both
-  // Web Audio effects and the streaming music element without autoplay hacks.
   unlock() {
     if (!this.started || this.muted || this.hidden) return
     if (!this.context) this.initialize()
     if (!this.context) return
     if (this.context.state !== 'running') this.context.resume().catch(() => {})
-    this.playMusic()
   }
 
   initialize() {
@@ -73,11 +66,6 @@ export class SoundManager {
       this.effects = context.createGain()
       this.effects.gain.value = 0.75
       this.effects.connect(this.compressor)
-      this.musicGain = context.createGain()
-      this.musicGain.gain.value = 0.19
-      this.musicSource = context.createMediaElementSource(this.music)
-      this.musicSource.connect(this.musicGain)
-      this.musicGain.connect(this.compressor)
       this.makeNoiseLoops()
       this.loading = Promise.allSettled(Object.entries(SOUND_FILES).map(async ([key, file]) => {
         try {
@@ -95,22 +83,7 @@ export class SoundManager {
     }
   }
 
-  playMusic() {
-    if (!this.context || this.muted || this.hidden || this.videoOpen || this.musicPending || !this.music.paused) return
-    if (!this.music.getAttribute('src')) this.music.src = this.music.dataset.src
-    this.musicPending = true
-    this.music.play().then(() => {
-      this.musicBlocked = false
-    }).catch((error) => {
-      this.musicBlocked = error.name === 'NotAllowedError'
-    }).finally(() => {
-      this.musicPending = false
-      // Opening a video / backgrounding the page during loading must not
-      // let a late play() promise restart the music behind it.
-      if (this.muted || this.hidden || this.videoOpen) this.music.pause()
-      this.updateButton()
-    })
-  }
+
 
   makeLoop(key) {
     const source = this.context.createBufferSource()
@@ -205,19 +178,15 @@ export class SoundManager {
   setVideoOpen(open) {
     this.videoOpen = open
     this.master?.gain.setTargetAtTime(open || this.muted || this.hidden ? 0 : 0.8, this.context.currentTime, 0.03)
-    if (open) this.music.pause()
-    else if (this.started) this.playMusic()
   }
 
   toggleMute() {
     // If an iOS autoplay prompt needs another tap, that tap enables audio.
-    this.muted = this.musicBlocked ? false : !this.muted
-    this.musicBlocked = false
+    this.muted = !this.muted
     this.video.muted = this.muted
     this.master?.gain.setTargetAtTime(this.muted || this.hidden || this.videoOpen ? 0 : 0.8, this.context.currentTime, 0.03)
-    try { localStorage.setItem('sw-racing-muted', String(this.muted)) } catch {}
-    if (this.muted) this.music.pause()
-    else this.unlock()
+    try { localStorage.setItem('valley-muted', String(this.muted)) } catch {}
+    if (!this.muted) this.unlock()
     this.updateButton()
   }
 
@@ -225,7 +194,7 @@ export class SoundManager {
     this.button.setAttribute('aria-pressed', String(!this.muted))
     this.button.setAttribute('aria-label', this.muted ? 'Unmute music and sound effects' : 'Mute music and sound effects')
     this.button.classList.toggle('is-muted', this.muted)
-    this.label.textContent = this.musicBlocked ? 'Tap for sound' : this.muted ? 'Sound off' : 'Sound on'
+    this.label.textContent = this.muted ? 'Sound off' : 'Sound on'
   }
 
   update(game) {
@@ -244,7 +213,6 @@ export class SoundManager {
     this.setLoop('road', driving ? speed * 0.14 : 0, 0.65 + speed * 1.1)
     const skid = vehicle.braking ? speed * 0.16 : Math.max(0, Math.abs(vehicle.steering) - 0.16) * speed * 0.25
     this.setLoop('skid', driving ? skid : 0, 0.8 + speed * 0.5)
-    this.musicGain.gain.setTargetAtTime(game.isDrivingBlocked() ? 0.105 : 0.19, now, 0.2)
     if (vehicle.boosting && !this.wasBoosting) this.tone(180, 0.36, 0.08, 0, 950, 'triangle')
     this.wasBoosting = vehicle.boosting
 
@@ -254,7 +222,7 @@ export class SoundManager {
     if (train.phase === 'crashing' && this.lastTrainPhase !== 'crashing') {
       this.tone(392, 0.9, 0.16)
       this.tone(494, 0.9, 0.1)
-      this.collision(12, 'metal')
+      this.honk()
     }
     if (train.phase === 'failed' && this.lastTrainPhase !== 'failed') {
       for (const [index, frequency] of [220, 174, 130].entries()) this.tone(frequency, 0.3, 0.1, index * 0.18, frequency * 0.8, 'triangle')
@@ -263,21 +231,29 @@ export class SoundManager {
     const second = Math.ceil(train.remainingSeconds)
     if (approaching && second <= 10 && second > 0 && second !== this.lastSecond) this.tone(880, 0.08, 0.07)
     this.lastSecond = second
-    const puzzleState = game.puzzles.state
+    if(!quiet && now >= (this.nextNote || 0) && game.started && driving){
+      const score=[293.66,440,493.88,587.33,440,369.99,329.63,440,261.63,392,493.88,523.25,440,392,329.63,246.94]
+      const beat=this.beat || 0
+      const pitch=score[beat%score.length]
+      this.tone(pitch,.44,.037)
+      if(beat%4===0)this.tone(pitch*.5,1.2,.036,0,pitch*.5,'triangle')
+      this.beat=beat+1
+      this.nextNote=now+.48
+    }
+    const puzzleState = game.adventure.session.run?.phase
     if (puzzleState !== this.lastPuzzleState) {
-      if (puzzleState === 'approved') [523, 659, 784].forEach((note, i) => this.tone(note, 0.24, 0.08, i * 0.12))
+      if (puzzleState === 'rescue') [523, 659, 784].forEach((note, i) => this.tone(note, 0.24, 0.08, i * 0.12))
       if (puzzleState === 'rejected') this.tone(330, 0.24, 0.09, 0, 220)
       this.lastPuzzleState = puzzleState
     }
-    if (game.puzzles.completed && !this.wasCompleted) [523, 659, 784, 1046].forEach((note, i) => this.tone(note, 0.5, 0.1, i * 0.15))
-    this.wasCompleted = game.puzzles.completed
+    if ((puzzleState==='won') && !this.wasCompleted) [523, 659, 784, 1046].forEach((note, i) => this.tone(note, 0.5, 0.1, i * 0.15))
+    this.wasCompleted = (puzzleState==='won')
   }
 
   getState() {
     return {
       started: this.started, muted: this.muted, contextState: this.context?.state || 'not-started',
       loaded: Object.keys(this.buffers), failedFiles: [...this.failedFiles],
-      musicPlaying: !this.music.paused, musicTime: this.music.currentTime, musicBlocked: this.musicBlocked,
       videoOpen: this.videoOpen, hitCount: this.hitCount,
       engineRate: this.loops.engine?.source.playbackRate.value || 0,
       engineGain: this.loops.engine?.gain.gain.value || 0,

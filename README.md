@@ -1,60 +1,27 @@
-# Salman & Wajeha - Open Road
+# Save Salman
 
-A small, polished low-poly driving world built with Three.js and Cannon.js. It preserves the responsive raycast-vehicle character of Bruno Simon's Folio 2019 while using a new F1-inspired car, map, palette and identity.
+Drive through Valley Railway, collect three exam keys and free Salman before Rayyan and Umair’s train arrives. Built with Three.js and Cannon.
 
-Live production game: https://salman-wajeha-racing.netlify.app
+[Screenshots and verification](docs/verification.md) · [Illustrated character](art/salman.png)
 
-The Phase 5 build includes three configurable timed checkpoint papers, physical Answer Submission Stations, server-verified approvals and lock codes, a moving train with timeout/retry, and the final rescue. A private Google spreadsheet hosts papers using `Papers`, `Questions`, and `Responses` tabs. Forms can contain any mix of MCQs, text, numbers, and working steps; drafts update while the player types, and approval is polled in the background while the player explores.
+## Play locally
 
-The live Google backend still needs its Checkpoint 2/3 configuration rollout; see [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md). The train-video popup, current mobile joystick and audio are deployed and tracked in the same deployment history.
+Use Node 22 and run `npm ci`, then `npm run dev`. Open http://127.0.0.1:5173. Local, branch and PR builds use public synthetic practice content. No credentials required.
 
-## Run locally
+- Start the clock, follow the yellow beacon to Signal Point, then return to the Answer Station in the south. Repeat for Water Tower and Depot Yard. Stop at Rescue Siding to free Salman.
+- WASD or arrows drive, Space brakes, Shift boosts, R resets, H honks, L toggles sound and E interacts. The first visit opens a quest automatically.
+- On touch, drag in the direction of travel. Drag behind the car to reverse. Pinch and rotate with two fingers. Tap the car to hop. Use the brake, boost and reset buttons.
+- Six minutes cover the entire practice run, including the film and reading time. A confirmed examiner review freezes an assessed run. Retry keeps earned keys and gives a fresh time budget. A new run clears progress.
+- Practice progress stays in this browser. Practice is designed for self-study and does not provide assessment security. Clear site data on a shared device.
 
-```bash
-npm install
-npm run dev
-```
+## Development
 
-Open `http://127.0.0.1:5173`.
+Run `npm test`, `npm run build`, then `npm run preview`. The GitHub browser workflow runs synthetic journeys in Chromium, Firefox and WebKit. Use its pinned Playwright version and test flags locally for qa/browser.mjs. The test fixture is available only in explicit test builds on loopback. Never use those flags in deployment.
 
-For the production build:
+Question changes use [the private import workflow](GOOGLE_SHEETS_SETUP.md). Read [release checks](RELEASE.md), [progress](PROGRESS.md), [agent instructions](AGENTS.md) and [attribution](THIRD_PARTY_NOTICES.md). No production transition is authorized.
 
-```bash
-npm run build
-npm run preview
-```
+## Rendering and profiling
 
-Open `http://127.0.0.1:4173`.
+Hardware-accelerated browsers use WebGL 2. Without acceleration, the game can draw the same 3D scene into a 2D canvas using a CPU depth buffer. This mode uses flat lighting, simpler contact shadows and a lightweight locomotive. It keeps the driving controls, physics, questions and clock unchanged. Use `?renderer=cpu` to test software drawing, or `?renderer=webgl` to request WebGL for comparison. If WebGL is unavailable the software path remains active. The canvas has a data-renderer attribute for checking which mode started.
 
-## Controls
-
-- WASD or arrow keys: accelerate, reverse and steer
-- Space: brake
-- Shift: boost
-- R: reset
-- H: honk
-- L or the Sound button: mute/unmute music and effects
-- E: use the nearby answer station or rescue lock console
-- Mobile: one finger on the world displays a joystick around the car; drag toward the direction you want to drive, with distance controlling throttle. Drag behind it to reverse; lift your finger to release the throttle.
-- Mobile: two fingers rotate/raise the camera and pinch to zoom. Tap the car to hop. The small horn and reset buttons sit at the lower right.
-
-## Audio
-
-The first **Start your engine** tap activates music and Web Audio effects, including speed-sensitive engine/road loops, material/impact-sensitive collisions, tire skid, boost, horn, UI clicks and train/result sounds. Mute preference persists locally; music pauses while the train video is open or the page is hidden. Audio is not downloaded on the welcome screen.
-
-The joystick and small recordings are adapted from Bruno Simon's MIT-licensed Folio 2025; **Sudo** by Kounine is included under its separate CC0 dedication. Full credits and source paths are in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) and [public/audio/README.md](./public/audio/README.md).
-
-## Current locations
-
-- Site 01: Signal Point
-- Site 02: Water Tower
-- Site 03: Depot Yard
-- Rescue Siding: captive placeholder, three numbered locks and a proximity code console
-
-## Puzzle approval setup
-
-Localhost automatically uses a safe mock approval service for testing. Deployed builds use the Netlify Functions proxy and never receive the spreadsheet ID, Apps Script secret, answer keys or examiner permissions.
-
-Follow [GOOGLE_SHEETS_SETUP.md](./GOOGLE_SHEETS_SETUP.md) to initialize the three-tab daily-paper workbook and deploy the trusted Apps Script endpoint. Do not enable mock mode in production.
-
-See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for attribution.
+The performance workflow runs separate 1280 × 720 and 390 × 844 profiles and records the renderer, backing resolution, actual rendered frame count, frame intervals, and five cold and warm load trials. Browser viewport tests are separate from physical-device sign-off.

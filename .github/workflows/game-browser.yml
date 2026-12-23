@@ -1,0 +1,60 @@
+name: Game browser
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+  statuses: read
+concurrency:
+  group: game-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_BROWSER_TEST: '1'
+      VITE_GAME_MODE: practice
+      ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - if: matrix.engine == 'webkit'
+        run: npx playwright install-deps webkit
+      - run: npx playwright install ${{ matrix.engine }}
+      - run: xvfb-run -a node qa/browser.mjs
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MOZ_WEBRENDER: "1"
+      - if: matrix.engine == 'chromium' && github.event.pull_request.head.repo.full_name == github.repository
+        name: Check isolated Netlify preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.number }}
+        run: |
+          for i in {1..12}; do
+            url=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" --jq '.statuses[] | select(.state=="success") | .target_url' | grep -E "^https://deploy-preview-$PR--[a-z0-9-]+\.netlify\.app/?$" | head -n1 || true)
+            if [ -n "$url" ]; then break; fi
+            sleep 5
+          done
+          test -n "$url"
+          unset GH_TOKEN
+          PREVIEW_URL="$url" node qa/preview.mjs
+      - if: matrix.engine == 'chromium'
+        name: Assessed UI against synthetic examiner
+        run: VITE_GAME_MODE=assessed npm run build && node qa/assessed.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-game-${{ matrix.engine }}
+          path: evidence/
+          retention-days: 7

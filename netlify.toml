@@ -1,26 +1,21 @@
 [build]
-  command = "npm run build"
+  command = "VITE_GAME_MODE=assessed npm run build"
   publish = "dist"
 
 [functions]
   directory = "netlify/functions"
 
-[[redirects]]
-  from = "/api/puzzle/paper"
-  to = "/.netlify/functions/puzzle-paper"
-  status = 200
+[context.deploy-preview]
+  command = "VITE_GAME_MODE=practice npm run build"
+  functions = "preview-functions"
 
-[[redirects]]
-  from = "/api/puzzle/draft"
-  to = "/.netlify/functions/puzzle-draft"
-  status = 200
+[context.branch-deploy]
+  command = "VITE_GAME_MODE=practice npm run build"
+  functions = "preview-functions"
 
-[[redirects]]
-  from = "/api/puzzle/submit"
-  to = "/.netlify/functions/puzzle-submit"
-  status = 200
-
-[[redirects]]
-  from = "/api/puzzle/status"
-  to = "/.netlify/functions/puzzle-status"
-  status = 200
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"

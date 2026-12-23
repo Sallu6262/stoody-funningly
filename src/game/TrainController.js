@@ -33,16 +33,17 @@ export class TrainController {
     this.scene = scene
     this.captiveGroup = captiveGroup
     this.captivePosition = captivePosition
+    this.useDetailedModel=true
     this.trackY = captivePosition.y
     this.startX = -39
-    this.impactX = captivePosition.x - 3.25
+    this.impactX = captivePosition.x - 5.15
     this.exitX = 40
     this.progress = 0
     this.remainingSeconds = 0
     this.timerState = 'idle'
     this.phase = 'idle'
     this.crashTime = 0
-    this.crashDuration = 4.5
+    this.crashDuration = 2.2
     this.burstTriggered = false
     this.rescueTime = 0
     this.onCrashComplete = null
@@ -59,8 +60,9 @@ export class TrainController {
     this.group.add(this.visual)
     this.placeholder = this.buildPlaceholder()
     this.buildDrivers()
-    this.buildBurstPieces()
-    this.loadLocomotive()
+
+    this.pieces={visible:false}
+    this.group.visible=false
   }
 
   buildPlaceholder() {
@@ -91,7 +93,7 @@ export class TrainController {
     const glass = new THREE.MeshStandardMaterial({ color: 0x8bd9df, transparent: true, opacity: 0.36, roughness: 0.18, metalness: 0.1, side: THREE.DoubleSide })
     const frame = new THREE.MeshStandardMaterial({ color: 0x102e34, roughness: 0.62 })
     const cabin = new THREE.Group()
-    cabin.name = 'placeholder-train-drivers'
+    cabin.name = 'rayyan-and-umair'
     const roof = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.72, 0.16), frame)
     roof.position.set(3.02, 0, 3.02)
     cabin.add(roof)
@@ -109,31 +111,13 @@ export class TrainController {
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8), new THREE.MeshStandardMaterial({ color: 0xe7ad83, roughness: 0.8 }))
       head.position.set(3.00, driver.y, 2.47)
       cabin.add(head)
-      const face = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshBasicMaterial({ map: driver.texture, depthTest: false }))
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshBasicMaterial({ map: driver.texture, depthTest: true }))
       face.rotation.y = Math.PI / 2
       face.position.set(3.285, driver.y, 2.47)
       face.renderOrder = 20
       cabin.add(face)
     }
     this.visual.add(cabin)
-  }
-
-  buildBurstPieces() {
-    const count = 42
-    const geometry = new THREE.BoxGeometry(0.18, 0.18, 0.18)
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, flatShading: true })
-    this.pieces = new THREE.InstancedMesh(geometry, material, count)
-    this.pieces.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-    this.pieces.castShadow = true
-    this.pieces.visible = false
-    this.pieceState = []
-    const colors = [0xe44f4f, 0xf05a5a, 0xc73545, 0xff7a62, 0xffc857, 0x70d6c9]
-    for (let index = 0; index < count; index += 1) {
-      this.pieces.setColorAt(index, new THREE.Color(colors[index < 30 ? index % 3 : 3 + (index % 3)]))
-      this.pieceState.push({ position: new THREE.Vector3(), velocity: new THREE.Vector3(), spin: new THREE.Vector3(), rotation: new THREE.Euler() })
-    }
-    this.pieces.instanceColor.needsUpdate = true
-    this.scene.add(this.pieces)
   }
 
   async loadLocomotive() {
@@ -164,6 +148,7 @@ export class TrainController {
         child.castShadow = true
         child.receiveShadow = true
       })
+      this.asset=asset
       this.visual.add(asset)
       this.placeholder.visible = false
       this.assetLoaded = true
@@ -185,6 +170,10 @@ export class TrainController {
   }
 
   resetForPaper() {
+    if(this.useDetailedModel&&!this.requested){
+      this.requested=true
+      this.loadLocomotive()
+    }
     this.phase = 'tracking'
     this.progress = 0
     this.timerState = 'running'
@@ -220,22 +209,6 @@ export class TrainController {
     this.group.visible = true
   }
 
-  burstCaptive() {
-    if (this.burstTriggered) return
-    this.burstTriggered = true
-    this.captiveGroup.visible = false
-    this.pieces.visible = true
-    for (let index = 0; index < this.pieceState.length; index += 1) {
-      const piece = this.pieceState[index]
-      const angle = (index / this.pieceState.length) * Math.PI * 2 + (index % 5) * 0.17
-      const speed = 2.2 + (index % 7) * 0.28
-      piece.position.set(this.captivePosition.x, this.captivePosition.y, 0.65 + (index % 4) * 0.08)
-      piece.velocity.set(Math.cos(angle) * speed + 1.8, Math.sin(angle) * speed, 2.8 + (index % 6) * 0.42)
-      piece.spin.set(2 + index % 5, 3 + index % 4, 4 + index % 3)
-      piece.rotation.set(0, 0, 0)
-    }
-  }
-
   beginRescue() {
     this.phase = 'rescue'
     this.rescueTime = 0
@@ -249,53 +222,22 @@ export class TrainController {
     if (this.phase === 'crashing') {
       this.crashTime += delta
       const progress = clamp01(this.crashTime / this.crashDuration)
-      this.group.position.x = THREE.MathUtils.lerp(this.impactX, this.exitX, progress * progress * (3 - 2 * progress))
-      if (!this.burstTriggered && this.crashTime >= 0.18) this.burstCaptive()
+      this.group.position.x = this.impactX + .32*(1-(1-progress)**3)
       if (progress >= 1) {
         this.phase = 'failed'
-        this.group.visible = false
+        this.group.visible = true
         const callback = this.onCrashComplete
         this.onCrashComplete = null
         callback?.()
       }
     }
 
-    if (this.pieces.visible) {
-      for (let index = 0; index < this.pieceState.length; index += 1) {
-        const piece = this.pieceState[index]
-        piece.velocity.z -= 7.8 * delta
-        piece.velocity.multiplyScalar(Math.max(0, 1 - delta * 0.14))
-        piece.position.addScaledVector(piece.velocity, delta)
-        if (piece.position.z < 0.12) {
-          piece.position.z = 0.12
-          piece.velocity.z *= -0.26
-          piece.velocity.x *= 0.78
-          piece.velocity.y *= 0.78
-        }
-        piece.rotation.x += piece.spin.x * delta
-        piece.rotation.y += piece.spin.y * delta
-        piece.rotation.z += piece.spin.z * delta
-        this.dummy.position.copy(piece.position)
-        this.dummy.rotation.copy(piece.rotation)
-        this.dummy.scale.setScalar(0.75 + (index % 4) * 0.18)
-        this.dummy.updateMatrix()
-        this.pieces.setMatrixAt(index, this.dummy.matrix)
-      }
-      this.pieces.instanceMatrix.needsUpdate = true
-    }
-
-    if (this.phase === 'rescue') {
-      this.rescueTime += delta
-      const lift = clamp01(this.rescueTime / 2.2)
-      this.captiveGroup.position.z = Math.sin(lift * Math.PI) * 1.35 + lift * 0.35
-      this.captiveGroup.rotation.x = -lift * Math.PI * 0.5
-      this.captiveGroup.rotation.z = Math.sin(lift * Math.PI * 2) * 0.08
-    }
+    if (this.phase==='rescue') this.rescueTime+=delta
   }
 
   applyCinematicCamera(camera, target, delta) {
     const trainX = this.group.visible ? this.group.position.x : this.exitX
-    this.cameraPosition.set(Math.min(trainX + 12.5, this.captivePosition.x + 14), this.trackY - 3.0, 4.35)
+    this.cameraPosition.set(Math.min(trainX + 8, this.captivePosition.x + 14), this.trackY - 7.5, 5.4)
     this.cameraTarget.set(trainX + 3.0, this.trackY, 2.12)
     const follow = 1 - Math.exp(-delta * 8.5)
     camera.position.lerp(this.cameraPosition, follow)

@@ -12,9 +12,7 @@ Source root: https://github.com/brunosimon/folio-2025/tree/41046b57eeed8d156d9c3
 | `hit-stone-2.mp3` | `hits/defaults/Short Stone Hit 01.mp3` | 4,154 |
 | `hit-metal.mp3` | `hits/metal/Metalic 3.mp3` | 3,725 |
 | `click.mp3` | `clicks/Source Metal Clicks Delicate Light Sharp Clip Mid 07.mp3` | 2,969 |
-| `sudo.mp3` | `musics/Sudo.mp3` | 6,173,760 |
-| `MUSIC-LICENSE.md` | `musics/license.md` | 7,047 |
 
-The source code and small sound assets are distributed with the repository's MIT license (Copyright (c) 2025 Bruno Simon), reproduced in `THIRD_PARTY_NOTICES.md` at the project root. **Sudo** is by Kounine, with the separate CC0 dedication in `MUSIC-LICENSE.md`.
+The source code and small sound assets are distributed with the repository's MIT license (Copyright (c) 2025 Bruno Simon), reproduced in `THIRD_PARTY_NOTICES.md` at the project root.
 
-Music streams through an HTML audio element after the player's first start gesture. Only the small effects are decoded into Web Audio buffers. No audio requests occur on the welcome screen. Skid, boost, hop, horn, train warning, and result tones are synthesized by `SoundManager.js`.
+The soundtrack and cues are synthesized locally. The six small driving samples load after a user gesture.

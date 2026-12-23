@@ -1,0 +1,35 @@
+name: Driving performance
+on:
+  pull_request:
+    types: [synchronize, labeled]
+    paths:
+      - 'src/game/**'
+      - 'qa/measure.mjs'
+      - '.github/workflows/performance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    if: github.event.action != 'labeled' || github.event.label.name == 'performance'
+    strategy:
+      matrix:
+        width: [1280,390]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      WIDTH: ${{ matrix.width }}
+      VITE_GAME_MODE: practice
+      VITE_BROWSER_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 && npx playwright install chromium
+      - run: node qa/measure.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile-${{ matrix.width }}
+          path: evidence/

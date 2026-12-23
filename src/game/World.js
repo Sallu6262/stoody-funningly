@@ -6,9 +6,10 @@ const tempObject = new THREE.Object3D()
 
 function canvasLabel(title, subtitle, colors = ['#123b40', '#ff9b58']) {
   const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 384
+  canvas.width = 512
+  canvas.height = 192
   const context = canvas.getContext('2d')
+  context.scale(.5,.5)
   context.fillStyle = colors[0]
   context.beginPath()
   context.roundRect(14, 14, 996, 356, 48)
@@ -21,11 +22,11 @@ function canvasLabel(title, subtitle, colors = ['#123b40', '#ff9b58']) {
   context.textBaseline = 'middle'
   context.fillStyle = colors[1]
   context.font = '900 104px system-ui, sans-serif'
-  context.fillText(title.toUpperCase(), 512, 170)
+  context.fillText(title.toUpperCase(), 512, 170, 914)
   context.fillStyle = '#f8f1d7'
   context.font = '700 34px system-ui, sans-serif'
   context.letterSpacing = '8px'
-  context.fillText(subtitle.toUpperCase(), 512, 264)
+  context.fillText(subtitle.toUpperCase(), 512, 264, 915)
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -51,7 +52,7 @@ function roadRibbon(points, width) {
     uvs.push(0, t * 18, 1, t * 18)
     if (i < count) {
       const a = i * 2
-      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
     }
   }
 
@@ -70,11 +71,11 @@ export class World {
     this.dynamic = []
     this.groundMaterial = new CANNON.Material('ground')
     this.palette = {
-      grass: 0xa7cbb8,
+      grass: 0x86c78b,
       grassDark: 0x79ad9b,
-      road: 0x3f5a5d,
+      road: 0x42556a,
       cream: 0xffedc5,
-      orange: 0xff9958,
+      orange: 0xff6537,
       teal: 0x0a7c89,
       ink: 0x173a3f,
       pink: 0xe67f7c
@@ -113,7 +114,7 @@ export class World {
     const mesh = new THREE.Mesh(geometry, material)
     mesh.position.set(...position)
     mesh.rotation.set(...rotation)
-    mesh.castShadow = true
+    mesh.castShadow = position[2] > .2
     mesh.receiveShadow = true
     parent.add(mesh)
     return mesh
@@ -263,14 +264,23 @@ export class World {
   }
 
   buildWelcome() {
-    this.addStaticBox([0.5, 0.55, 3.6], [-7.0, -23.0, 1.8], this.materials.ink)
-    this.addStaticBox([0.5, 0.55, 3.6], [-7.0, -13.0, 1.8], this.materials.ink)
-    this.addStaticBox([0.55, 10.5, 0.48], [-7.0, -18.0, 3.42], this.materials.orange)
-    this.addLabel('Salman & Wajeha', 'Welcome to the open road', [-7.3, -18.0, 3.92], [4.8, 1.28], ['#123b40', '#ff9b58'])
-
-    this.addStaticBox([4.8, 3.4, 0.16], [-8.8, -7.4, 0.10], this.materials.cream, { type: 'plaza' })
-    this.addLabel('Salman', 'Sunset straight', [-8.7, -7.3, 1.7], [3.5, 1.25], ['#0b7481', '#ffd687'])
-    this.addLabel('Wajeha', 'Garden curve', [12.0, 14.0, 1.8], [3.5, 1.25], ['#923f51', '#ffd687'])
+    // Instanced foothills and snowcaps form a continuous skyline.
+    const peaks=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),new THREE.MeshStandardMaterial({flatShading:true}),32)
+    const caps=new THREE.InstancedMesh(peaks.geometry,this.materials.cream,32)
+    for(let i=0;i<32;i++){
+      const a=i*Math.PI/16, r=51+(i%3)*3,h=7+Math.sin(i*47)**2*15
+      tempObject.rotation.set(Math.PI/2,0,0)
+      tempObject.position.set(Math.cos(a)*r,Math.sin(a)*r,h*.5-1)
+      tempObject.scale.set(10,h,10)
+      tempObject.updateMatrix()
+      peaks.setMatrixAt(i,tempObject.matrix)
+      peaks.setColorAt(i,new THREE.Color([0x387b80,0x789c82,0x44667c][i%3]))
+      tempObject.scale.multiplyScalar(.22)
+      tempObject.position.z+=h*.39
+      tempObject.updateMatrix()
+      caps.setMatrixAt(i,tempObject.matrix)
+    }
+    this.scene.add(peaks,caps)
   }
 
   buildRamp() {
@@ -305,7 +315,7 @@ export class World {
     this.addStaticBox([6.5, 3.4, 0.28], [-10, -8.0, 2.72], this.materials.ink)
     this.addStaticBox([0.34, 3.4, 2.8], [-13.1, -8.0, 1.4], this.materials.teal)
     this.addStaticBox([0.34, 3.4, 2.8], [-6.9, -8.0, 1.4], this.materials.teal)
-    this.addLabel('S & W', 'Good roads, good company', [-10, -6.15, 2.28], [4.2, 1.45], ['#123b40', '#ff9b58'])
+    this.addLabel('Valley Rail', 'Engine shed', [-10, -6.15, 2.28], [4.2, 1.45], ['#123b40', '#ff9b58'])
 
     // Instanced trees: two meshes, no per-tree draw-call cost.
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1.5, 6), this.materials.trunk, 36)
@@ -313,7 +323,7 @@ export class World {
     trunks.castShadow = crowns.castShadow = true
     trunks.receiveShadow = crowns.receiveShadow = true
     const treePositions = []
-    const treeClearings = [[-31.5, -13, 5.2], [4, 33, 5.2], [32, -5, 5.2], [-31, 9, 6.2]]
+    const treeClearings = [[34,9,6],[-31.5, -13, 5.2], [4, 33, 5.2], [32, -5, 5.2], [-31, 9, 6.2]]
     for (let i = 0; i < 36; i += 1) {
       let angle = (i / 36) * Math.PI * 2 + (i % 4) * 0.12
       const radius = 34.0 + (i % 3) * 0.8
@@ -330,12 +340,12 @@ export class World {
       const scale = 0.82 + (i % 6) * 0.07
       tempObject.position.set(x, y, 0.75 * scale)
       tempObject.scale.set(scale, scale, scale)
-      tempObject.rotation.set(Math.PI * 0.5, 0, i * 0.83)
+      tempObject.rotation.set(Math.PI * 0.5, i * 0.83, 0)
       tempObject.updateMatrix()
       trunks.setMatrixAt(i, tempObject.matrix)
 
       tempObject.position.set(x, y, 2.15 * scale)
-      tempObject.rotation.set(Math.PI * 0.5, 0, i * 0.83 + 0.2)
+      tempObject.rotation.set(Math.PI * 0.5, i * 0.83 + 0.2, 0)
       tempObject.updateMatrix()
       crowns.setMatrixAt(i, tempObject.matrix)
     })

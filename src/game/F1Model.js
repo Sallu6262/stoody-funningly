@@ -108,7 +108,7 @@ function mergeChassisMeshes(root) {
 
 export function createF1Model() {
   const root = new THREE.Group()
-  root.name = 'salman-wajeha-f1'
+  root.name = 'valley-rescue-03'
 
   const materials = {
     paint: new THREE.MeshStandardMaterial({ color: 0x087f91, roughness: 0.42, metalness: 0.08, flatShading: true }),

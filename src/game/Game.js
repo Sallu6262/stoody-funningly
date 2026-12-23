@@ -1,23 +1,21 @@
 import * as THREE from 'three'
+import { bakeScenery } from './bakeScenery.js'
+import { CanvasRenderer } from './CanvasRenderer.js'
 import CANNON from 'cannon'
 import { World } from './World.js'
 import { Vehicle } from './Vehicle.js'
-import { RESCUE_CONFIG } from './rescueConfig.js'
-import { StoryController } from './Story.js'
-import { PuzzleSystem } from './PuzzleSystem.js'
 import { TouchControls } from './TouchControls.js'
 import { SoundManager } from './SoundManager.js'
 
 export class Game {
   constructor(canvas) {
-    this.canvas = canvas
     this.started = false
     this.collisions = 0
     this.lastCollisionAt = 0
     this.lastFrame = performance.now()
     this.elapsed = 0
-    this.fps = 60
-    this.frameSamples = []
+    this.slowFrames = 0
+    this.quality = 1
     this.transientStatusUntil = 0
     this.input = { forward: false, backward: false, left: false, right: false, brake: false, boost: false }
     this.cameraOrbitOffset = 0
@@ -32,26 +30,49 @@ export class Game {
     this.cameraOrbitDirection = new THREE.Vector3()
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0xbadcd6)
-    this.scene.fog = new THREE.Fog(0xbadcd6, 34, 82)
+    this.scene.background = new THREE.Color(0x94d7e9)
+    this.scene.fog = new THREE.Fog(0x94d7e9, 38, 105)
 
     this.camera = new THREE.PerspectiveCamera(47, 1, 0.1, 145)
     this.camera.up.set(0, 0, 1)
     this.camera.position.set(-13, -11, 6.2)
     this.cameraTarget = new THREE.Vector3(-4, -1, 0.7)
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.05
-    this.renderer.shadowMap.enabled = true
+    const mode=new URLSearchParams(location.search).get('renderer')
+    let context=mode==='cpu'?null:canvas.getContext('webgl2',{
+      alpha:false,antialias:false,powerPreference:'high-performance',
+      failIfMajorPerformanceCaveat:mode!=='webgl'
+    })
+    // CPU-backed WebGL implementations spend most of their time emulating
+    // shader pipelines. Prefer the flat-shaded path there. No device data leaves
+    // the browser. Keep the explicit WebGL override for rendering comparisons.
+    if(context&&mode!=='webgl'){
+      const ext=context.getExtension('WEBGL_debug_renderer_info')
+      if(ext&&/SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(context.getParameter(ext.UNMASKED_RENDERER_WEBGL))){
+        context.getExtension('WEBGL_lose_context')?.loseContext()
+        const replacement=canvas.cloneNode(false)
+        canvas.replaceWith(replacement)
+        canvas=replacement
+        context=null
+      }
+    }
+    this.canvas=canvas
+    this.software=!context
+    this.renderer=context?new THREE.WebGLRenderer({canvas,context}):new CanvasRenderer(canvas)
+    canvas.dataset.renderer=context?'webgl':'cpu'
+    if(context){
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+      this.renderer.toneMappingExposure = 1.05
+      this.renderer.shadowMap.enabled = true
+    }
     this.compactDevice = window.innerWidth <= 720 || window.matchMedia('(pointer: coarse)').matches
     if (this.compactDevice) {
       this.cameraZoom = 1.6
       this.cameraElevation = 7.5
     }
-    this.renderer.shadowMap.type = this.compactDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
-    this.renderer.setClearColor(0xbadcd6)
+    if(context)this.renderer.shadowMap.type = this.compactDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
+    if(context)this.renderer.setClearColor(0x94d7e9)
 
     this.physics = new CANNON.World()
     this.physics.gravity.set(0, 0, -13)
@@ -63,50 +84,38 @@ export class Game {
 
     this.addLights()
     this.world = new World(this.scene, this.physics)
+    this.scenery=this.scene.children.slice()
+    if(this.software){
+      bakeScenery(this.scene,this.world,this.scenery)
+      this.world.rescue.train.useDetailedModel=false
+    }
     this.vehicle = new Vehicle({
       scene: this.scene,
       world: this.physics,
       groundMaterial: this.world.groundMaterial,
       onCollision: (impact, type) => this.handleCollision(impact, type)
     })
-
-    this.speedElement = document.querySelector('#speed')
-    this.statusElement = document.querySelector('#status')
-    this.hintElement = document.querySelector('#hint')
-    this.audio = new SoundManager()
-    this.setupRescueUI()
-    this.story = new StoryController(this)
-    this.puzzles = new PuzzleSystem(this)
-    this.setupTrainUI()
-    this.touchControls = new TouchControls(this)
+    this.contact=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x0c242e,transparent:true,opacity:.32,depthWrite:false}))
+    this.contact.scale.set(2,1,1)
+    this.scene.add(this.contact)
+    this.audio=new SoundManager()
+    this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.touchControls=new TouchControls(this)
+    this.accumulator=0
+    this.cameraRay=new THREE.Raycaster()
+    this.obstacles=this.scene.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&o.position.z>1&&o.geometry.type==='BoxGeometry')
     this.setupInput()
     this.resize()
-    window.addEventListener('resize', () => this.resize())
-    document.addEventListener('visibilitychange', () => { this.lastFrame = performance.now() })
-
-    this.debugApi = {
-      ready: true,
-      getState: () => this.getDebugState(),
-      reset: () => this.vehicle.reset(),
-      setInput: (name, value) => { if (name in this.input) this.input[name] = Boolean(value) },
-      teleport: (x, y, z = 0.55, yaw = 0) => this.vehicle.reset({ x, y, z }, yaw),
-      start: () => this.start(),
-      skipCinematic: () => this.story.finishCinematic(),
-      setPuzzleMockStatus: (status, feedback, checkpointId) => this.puzzles.setMockStatus(status, feedback, checkpointId),
-      checkPuzzleStatus: () => this.puzzles.checkApproval(true),
-      endTimer: () => this.puzzles.forceTimeout(),
-      showTrain: () => this.openTrainView(),
-      closeTrain: () => this.closeTrainView()
-    }
-
-    requestAnimationFrame((time) => this.tick(time))
+    window.addEventListener('resize',()=>{this.pauseDriving();this.resize()})
+    this.tick=this.tick.bind(this)
+    requestAnimationFrame(this.tick)
   }
 
   addLights() {
-    const hemisphere = new THREE.HemisphereLight(0xf4fbf4, 0x507a70, 2.15)
+    const hemisphere = new THREE.HemisphereLight(0xf4fbf4, 0xffdeac, 1.95)
     this.scene.add(hemisphere)
 
-    const sun = new THREE.DirectionalLight(0xfff0d0, 3.0)
+    const sun = new THREE.DirectionalLight(0xffeed2, 2.65)
     sun.position.set(-14, -19, 30)
     sun.castShadow = true
     const shadowSize = this.compactDevice ? 512 : 1024
@@ -135,227 +144,44 @@ export class Game {
       Space: 'brake', ShiftLeft: 'boost', ShiftRight: 'boost'
     }
 
-    window.addEventListener('keydown', (event) => {
-      const isTyping = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
-      if (event.code === 'KeyL' && !isTyping && !event.repeat) {
-        this.audio.toggleMute()
-        return
-      }
-      if (this.isDrivingBlocked() && !isTyping) return
-      if (event.code === 'KeyE' && !isTyping) {
-        if (event.repeat) return
-        if (this.puzzles.canInteract()) this.puzzles.openForm()
-        else if (this.rescueNear) this.toggleRescuePanel()
-        return
-      }
-      if (isTyping) return
-      if (event.code === 'KeyH' && !event.repeat) {
-        this.audio.honk()
-        return
-      }
-      if (event.code === 'KeyR') {
+    window.addEventListener('keydown',e=>{
+      if(e.target.matches?.('input,textarea,select')||this.isDrivingBlocked())return
+      if(e.code==='KeyE'&&!e.repeat)this.adventure.interact()
+      if(e.code==='KeyR'&&!e.repeat)this.reset()
+      if(e.code==='KeyH'&&!e.repeat)this.audio.honk()
+      if(e.code==='KeyL'&&!e.repeat)this.audio.toggleMute()
+      if(keyMap[e.code]){
+        if(e.code==='Space'&&e.target.closest?.('button'))return
+        e.preventDefault()
         this.touchControls.reset()
-        this.vehicle.reset()
-        this.setTransientStatus('RESET', 700)
-        return
+        this.input[keyMap[e.code]]=true
       }
-      const action = keyMap[event.code]
-      if (!action) return
-      event.preventDefault()
-      this.touchControls.reset()
-      this.input[action] = true
     })
-
-    window.addEventListener('keyup', (event) => {
-      const action = keyMap[event.code]
-      if (!action) return
-      event.preventDefault()
-      this.input[action] = false
-    })
-
-    window.addEventListener('blur', () => {
-      for (const key of Object.keys(this.input)) this.input[key] = false
-    })
-
-    document.querySelector('#touch-reset').addEventListener('click', () => {
-      if (!this.started || this.isDrivingBlocked()) return
-      this.touchControls.reset()
-      this.vehicle.reset()
-      this.cameraOrbitOffset = 0
-      this.cameraZoom = this.touchControls.touchMode ? 1.6 : 1
-      this.cameraElevation = this.touchControls.touchMode ? 7.5 : 2.8
-      this.audio.playHop()
-    })
-    document.querySelector('#touch-honk').addEventListener('click', () => this.audio.honk())
-  }
-
-  setupRescueUI() {
-    this.rescueControls = document.querySelector('#rescue-controls')
-    this.rescueToggle = document.querySelector('#rescue-toggle')
-    this.rescueDetail = this.rescueToggle.querySelector('small')
-    this.rescueConsole = document.querySelector('#lock-console')
-    this.rescueClose = document.querySelector('#rescue-close')
-    this.rescueNear = false
-    this.rescuePanelOpen = false
-    this.rescueForms = [...document.querySelectorAll('[data-lock-form]')]
-
-    this.rescueToggle.addEventListener('click', () => this.toggleRescuePanel())
-    this.rescueClose.addEventListener('click', () => this.toggleRescuePanel(false))
-    for (const form of this.rescueForms) {
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault()
-        const index = Number(form.dataset.lockForm)
-        const input = form.querySelector('input')
-        const output = form.querySelector('output')
-        const enteredCode = String(input.value).trim().toUpperCase()
-        const button = form.querySelector('button')
-        button.disabled = true
-        output.textContent = 'Verifying approval…'
-        const result = await this.puzzles.tryUnlock(index, enteredCode)
-        if (result.ok) {
-          form.classList.add('is-unlocked')
-          input.disabled = true
-          button.disabled = true
-          output.textContent = result.alreadyUnlocked ? 'Already open' : 'Unlocked'
-          this.setTransientStatus(`LOCK ${index + 1} OPEN`, 1100)
-        } else {
-          button.disabled = false
-          form.classList.add('has-error')
-          output.textContent = result.reason === 'not-awarded'
-            ? 'Complete its approved paper first'
-            : result.reason === 'verification-failed' ? 'Could not verify — try again' : 'Code not recognized'
-          input.select()
-          window.setTimeout(() => form.classList.remove('has-error'), 650)
-        }
-      })
+    window.addEventListener('keyup',e=>{if(keyMap[e.code])this.input[keyMap[e.code]]=false})
+    window.addEventListener('blur',()=>this.pauseDriving())
+    document.addEventListener('visibilitychange',()=>{this.pauseDriving();this.lastFrame=performance.now()})
+    document.getElementById('horn').onclick=()=>this.audio.honk()
+    document.getElementById('reset-car').onclick=()=>this.reset()
+    for(const key of ['boost','brake']){
+      const b=document.getElementById(key)
+      b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);this.input[key]=true}
+      b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>this.input[key]=false
     }
   }
-
-  setupTrainUI() {
-    this.trainViewButton = document.querySelector('#train-view-open')
-    this.trainViewLayer = document.querySelector('#train-view')
-    this.trainViewClose = document.querySelector('#train-view-close')
-    this.trainViewStatus = document.querySelector('#train-view-status')
-    this.trainVideoDialog = document.querySelector('#train-video-dialog')
-    this.trainVideo = document.querySelector('#train-video')
-    this.trainVideoError = document.querySelector('#train-video-error')
-    this.trainViewOpen = false
-    this.trainViewLocked = false
-    this.trainViewButton.addEventListener('click', () => this.openTrainView())
-    this.trainViewClose.addEventListener('click', () => this.closeTrainView())
-    this.trainVideoDialog.addEventListener('cancel', (event) => {
-      event.preventDefault()
-      this.closeTrainView()
-    })
-    this.trainVideoDialog.addEventListener('close', () => {
-      if (!this.trainVideoDialog.open && this.trainViewOpen && !this.trainViewLocked) this.closeTrainView()
-    })
-    this.trainVideoDialog.addEventListener('click', (event) => {
-      if (event.target !== this.trainVideoDialog) return
-      const bounds = this.trainVideoDialog.getBoundingClientRect()
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) this.closeTrainView()
-    })
-    this.trainVideo.addEventListener('error', () => { this.trainVideoError.hidden = false })
-  }
-
-  openTrainView({ locked = false } = {}) {
-    if (this.puzzles?.completed || (this.trainViewLocked && !locked)) return
-    if (this.trainViewOpen) {
-      if (!locked) return
-      this.closeTrainView({ force: true, resume: false })
-    }
-    this.trainViewOpen = true
-    this.trainViewLocked = locked
-    this.trainViewLayer.classList.toggle('is-active', locked)
-    this.trainViewLayer.classList.toggle('is-impact', locked)
-    document.documentElement.classList.add('train-view-active')
-    this.pauseDriving(locked ? 'IMPACT' : 'TRAIN VIEW')
-    if (!locked) {
-      this.audio.setVideoOpen(true)
-      this.trainVideo.muted = this.audio.muted
-      this.trainVideoError.hidden = true
-      this.trainVideoDialog.showModal()
-      if (!this.trainVideo.getAttribute('src')) this.trainVideo.src = this.trainVideo.dataset.src
-      this.trainVideo.currentTime = 0
-      // A direct button click permits playback with sound; native controls remain available.
-      this.trainVideo.play().catch(() => {})
-    }
-  }
-
-  closeTrainView({ force = false, resume = true } = {}) {
-    if (this.trainViewLocked && !force) return
-    const wasVideoOpen = this.trainVideoDialog.open
-    this.trainViewOpen = false
-    this.trainViewLocked = false
-    this.trainVideo.pause()
-    this.trainVideo.currentTime = 0
-    if (this.trainVideoDialog.open) this.trainVideoDialog.close()
-    this.audio.setVideoOpen(false)
-    this.trainViewLayer.classList.remove('is-active', 'is-impact')
-    document.documentElement.classList.remove('train-view-active')
-    if (resume && !this.isDrivingBlocked()) {
-      this.enableDriving()
-      if (wasVideoOpen) this.trainViewButton.focus({ preventScroll: true })
-    }
-  }
-
-  toggleRescuePanel(force) {
-    if (!this.rescueNear && force !== false) return
-    const wasOpen = this.rescuePanelOpen
-    this.rescuePanelOpen = typeof force === 'boolean' ? force : !this.rescuePanelOpen
-    this.rescueControls.classList.toggle('is-open', this.rescuePanelOpen)
-    this.rescueConsole.setAttribute('aria-hidden', String(!this.rescuePanelOpen))
-    if (this.rescuePanelOpen) {
-      const firstAvailable = this.rescueForms.find((form) => !form.classList.contains('is-unlocked'))
-      firstAvailable?.querySelector('input')?.focus()
-    } else if (wasOpen && !this.isDrivingBlocked()) {
-      this.canvas.focus()
-    }
-  }
-
-  updateRescueInteraction() {
-    if (this.isDrivingBlocked()) {
-      this.rescueNear = false
-      this.rescueControls.classList.remove('is-near')
-      this.toggleRescuePanel(false)
-      return
-    }
-    const rescue = this.world.rescue
-    const distance = Math.hypot(this.vehicle.position.x - rescue.captivePosition.x, this.vehicle.position.y - rescue.captivePosition.y)
-    const near = distance <= RESCUE_CONFIG.interactionRadius
-    if (near !== this.rescueNear) {
-      this.rescueNear = near
-      this.rescueControls.classList.toggle('is-near', near)
-      if (!near) this.toggleRescuePanel(false)
-    }
-    const unlockedCount = rescue.unlocked.filter(Boolean).length
-    this.rescueDetail.textContent = unlockedCount === rescue.unlocked.length ? 'ALL LOCKS OPEN' : `PRESS E • ${unlockedCount}/${rescue.unlocked.length} OPEN`
-  }
-
-  async start() {
-    this.audio.start()
-    await this.puzzles.prepare()
-    if (this.puzzles.resumeSession()) {
-      this.story.resumeFreeDrive()
-      this.enableDriving()
-      return
-    }
-    this.story.begin()
-  }
-
-  isDrivingBlocked() {
-    return this.story?.isDrivingBlocked() || this.puzzles?.isDrivingBlocked() || this.trainViewOpen || false
-  }
-
-  enableDriving() {
-    this.started = true
-    this.vehicle.body.wakeUp()
-    this.statusElement.textContent = 'DRIVE'
-    window.setTimeout(() => { this.hintElement.style.opacity = '0' }, 9000)
+  reset(yaw=Math.atan2(5,-22.5)){
+    this.pauseDriving()
+    this.vehicle.reset(undefined,yaw)
+    this.accumulator=0
+    this.cameraOrbitOffset=0
+    this.cameraZoom=this.touchControls.touchMode?1.48:1.18
+    this.cameraElevation=this.touchControls.touchMode?6.7:4.1
+    this.updateCamera(.45)
     this.canvas.focus()
   }
-
-  pauseDriving(status = 'PAUSED') {
+  isDrivingBlocked(){
+    return !this.started||this.adventure?.busy||this.adventure?.kind!=='drive'||document.getElementById('cinema').open
+  }
+  pauseDriving() {
     for (const key of Object.keys(this.input)) this.input[key] = false
     this.touchControls?.reset()
     this.vehicle.body.velocity.setZero()
@@ -371,149 +197,119 @@ export class Game {
       this.vehicle.raycast.applyEngineForce(0, i)
       this.vehicle.raycast.setBrake(0, i)
     }
-    this.transientStatusUntil = 0
-    this.statusElement.textContent = status
   }
-
-  setTransientStatus(status, duration = 800) {
-    this.statusElement.textContent = status
-    this.transientStatusUntil = performance.now() + duration
+  handleCollision(impact,type) {
+    if(performance.now()-this.lastCollisionAt<180)return
+    this.lastCollisionAt=performance.now()
+    this.audio.collision(impact,type)
   }
-
-  handleCollision(impact, type) {
-    const now = performance.now()
-    if (now - this.lastCollisionAt < 180) return
-    this.lastCollisionAt = now
-    this.collisions += 1
-    this.audio.collision(impact, type)
-    this.setTransientStatus(impact > 6 ? 'BIG HIT!' : type === 'ramp' ? 'AIRTIME' : 'BUMP!', 720)
-  }
-
   updateCamera(delta) {
-    const carPosition = this.cameraCarPosition.copy(this.vehicle.position)
-    const carQuaternion = this.cameraCarQuaternion.copy(this.vehicle.quaternion)
-    const forward = this.cameraForward.set(1, 0, 0).applyQuaternion(carQuaternion).normalize()
-    const up = this.cameraUp
-    const speed = Math.abs(this.vehicle.forwardSpeed)
-
-    const desiredPosition = this.cameraDesiredPosition.copy(carPosition)
-    const desiredTarget = this.cameraDesiredTarget.copy(carPosition)
-    if (!this.started) {
-      const drift = Math.sin(this.elapsed * 0.18) * 0.8
-      desiredPosition.add(this.cameraForward.set(-5.2, 5.5 + drift, 3.6))
-      desiredTarget.add(this.cameraForward.set(0.7, 0, 0.25))
-    } else {
-      forward.z = 0
-      if (forward.lengthSq() < 0.001) forward.set(1, 0, 0)
-      else forward.normalize()
-      const chaseDistance = (5.4 + Math.min(speed * 0.055, 1.3)) * this.cameraZoom
-      const cameraDirection = this.cameraOrbitDirection.copy(forward).applyAxisAngle(up, this.cameraOrbitOffset)
-      desiredPosition.addScaledVector(cameraDirection, -chaseDistance).addScaledVector(up, this.cameraElevation + Math.min(speed * 0.025, 0.6))
-      desiredTarget.addScaledVector(forward, this.touchControls.touchMode ? 0 : 2.0 + Math.min(speed * 0.11, 2.2)).addScaledVector(up, 0.38)
+    const camera=this.camera
+    if(!this.started){
+      const portrait=camera.aspect<.88
+      const motion=this.reduced?0:Math.sin(this.elapsed*.35)*.36
+      camera.position.set(-3.8+motion,-23.4,portrait?4.1:3.15)
+      camera.fov=portrait?THREE.MathUtils.clamp(2*Math.atan(.331/camera.aspect)*180/Math.PI,56,85):41
+      camera.setViewOffset(innerWidth,innerHeight,portrait?innerWidth*.042:-innerWidth*.196,portrait?-innerHeight*.22:0,innerWidth,innerHeight)
+      camera.lookAt(-9,-18,.72)
+      return
     }
-
-    const follow = 1 - Math.exp(-delta * (this.started ? 5.6 : 2.1))
-    this.camera.position.lerp(desiredPosition, follow)
-    this.cameraTarget.lerp(desiredTarget, follow * 1.15)
-    this.camera.lookAt(this.cameraTarget)
-
-    const targetFov = this.started ? 47 + Math.min(speed * 0.36, 9) + (this.vehicle.boosting ? 3 : 0) : 47
-    this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 1 - Math.exp(-delta * 4))
-    this.camera.updateProjectionMatrix()
+    if(camera.view?.enabled) camera.clearViewOffset()
+    const train=this.world.rescue.train
+    if(['ending','failed','won'].includes(this.adventure?.kind)&&!this.reduced){
+      if(['crashing','failed'].includes(train.phase))return train.applyCinematicCamera(camera,this.cameraTarget,delta)
+      if(train.phase==='rescue'){
+        const f=THREE.MathUtils.smoothstep(train.rescueTime,1.1,2.7)
+        const wide=camera.aspect<.8?1.7:0
+        camera.position.lerp(this.cameraDesiredPosition.set(6.7-.55*f,3.75-wide,3.5-1.45*f),1-Math.exp(-delta*7))
+        camera.lookAt(4.5,9-2.15*f,.82+.35*f)
+        return
+      }
+    }
+    const forward=this.cameraForward.set(1,0,0).applyQuaternion(this.vehicle.quaternion)
+    forward.z=0
+    forward.normalize()
+    const v=this.vehicle.forwardSpeed
+    if(!this.touchControls.gesture&&!this.touchControls.active&&Math.abs(v)>2)
+      this.cameraOrbitOffset*=Math.exp(-delta*1.7)
+    const direction=this.cameraOrbitDirection.copy(forward).applyAxisAngle(this.cameraUp,this.cameraOrbitOffset)
+    const position=this.cameraCarPosition.copy(this.vehicle.position)
+    const desired=this.cameraDesiredPosition.copy(position).addScaledVector(direction,-(5.5+Math.abs(v)*.04)*this.cameraZoom)
+    desired.z+=this.cameraElevation
+    const look=this.cameraDesiredTarget.copy(position).addScaledVector(forward,v<-.5?-1.4:this.touchControls.touchMode ? .45:1.55)
+    look.z+=.42
+    const ray=this.cameraRay
+    ray.ray.origin.copy(look)
+    ray.ray.direction.subVectors(desired,look).normalize()
+    ray.far=desired.distanceTo(look)
+    const obstacle=ray.intersectObjects(this.obstacles,false)[0]
+    if(obstacle&&obstacle.distance>1.6)ray.ray.at(obstacle.distance-.35,desired)
+    const f=1-Math.exp(-delta*7)
+    camera.position.lerp(desired,f)
+    this.cameraTarget.lerp(look,f)
+    camera.lookAt(this.cameraTarget)
+    camera.fov=THREE.MathUtils.lerp(camera.fov,49+(this.reduced?0:Math.min(8,Math.abs(v)*.27)),f)
+    camera.updateProjectionMatrix()
   }
-
-  updateHud() {
-    const kmh = Math.round(Math.abs(this.vehicle.forwardSpeed) * 3.6)
-    this.speedElement.textContent = String(Math.min(kmh, 999)).padStart(3, '0')
-    if (this.isDrivingBlocked()) return
-    if (performance.now() < this.transientStatusUntil) return
-    if (this.vehicle.boosting) this.statusElement.textContent = 'BOOST'
-    else if (this.input.brake) this.statusElement.textContent = 'BRAKING'
-    else if (this.input.backward && this.vehicle.forwardSpeed < 0) this.statusElement.textContent = 'REVERSE'
-    else this.statusElement.textContent = 'DRIVE'
-  }
-
   resize() {
     const width = window.innerWidth
     const height = window.innerHeight
     const compact = width <= 720 || window.matchMedia('(pointer: coarse)').matches
-    const maxDpr = compact ? 1.25 : 1.75
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxDpr))
-    this.renderer.setSize(width, height, false)
+    const maxDpr = compact ? 1.15 : 1.5
+    const density=Math.min(Math.max(window.devicePixelRatio,1),maxDpr)
+    if(this.software)this.renderer.resize(width,height)
+    else this.renderer.setPixelRatio(this.quality===1?density:Math.max(.5,density*this.quality))
+    if(!this.software)this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
-    this.story?.resizeMap()
+    
   }
-
   tick(time) {
-    const delta = Math.min((time - this.lastFrame) / 1000, 0.08)
-    this.lastFrame = time
-    this.elapsed += delta
-
+    requestAnimationFrame(this.tick)
+    if(document.hidden)return
+    const delta=Math.min((time-this.lastFrame)/1000,.1)
+    if((!this.started||this.isDrivingBlocked())&&this.adventure?.kind!=='ending'&&delta<.04)return
+    this.lastFrame=time
+    this.elapsed+=delta
     this.touchControls.update()
-    if (this.started && !this.isDrivingBlocked()) {
-      this.vehicle.updateControls(this.touchControls.active ? this.touchControls.input : this.input, delta)
-      this.physics.step(1 / 60, delta, 4)
+    if(!this.isDrivingBlocked()){
+      if(!this.software&&this.quality>.48){
+        this.slowFrames=Math.max(0,this.slowFrames+(delta>(this.compactDevice ? .036:.023)?1:-1))
+        if(this.slowFrames>=24){
+          if(this.quality===1)bakeScenery(this.scene,this.world,this.scenery)
+          this.quality=this.quality===1 ? .78:.48
+          this.slowFrames=0
+          this.renderer.shadowMap.enabled=false
+          this.resize()
+        }
+      }
+      const input=this.touchControls.active?{...this.touchControls.input,brake:this.input.brake,boost:this.input.boost}:this.input
+      this.accumulator+=delta
+      while(this.accumulator>=1/60){
+        this.vehicle.updateControls(input,1/60)
+        this.physics.step(1/60)
+        this.accumulator-=1/60
+      }
     }
     this.vehicle.syncVisuals()
-    this.world.update(this.elapsed, delta)
-    this.puzzles.update(delta)
-    this.updateRescueInteraction()
-    const storyCameraActive = this.story.update(delta)
-    if (this.trainViewOpen && this.trainViewLocked) {
-      this.world.rescue.train.applyCinematicCamera(this.camera, this.cameraTarget, delta)
-      const train = this.world.rescue.train.getState()
-      this.trainViewStatus.textContent = train.phase === 'crashing'
-        ? 'TIME EXPIRED · IMPACT SEQUENCE'
-        : train.timerState === 'paused' ? 'COUNTDOWN PAUSED FOR REVIEW'
-          : train.timerState === 'idle' ? 'TRAIN WAITING IN THE DARK'
-            : `${Math.ceil(train.remainingSeconds)} SECONDS REMAINING`
-    } else if (!storyCameraActive) this.updateCamera(delta)
-    this.updateHud()
+    this.contact.visible=this.software||!this.renderer.shadowMap.enabled
+    this.contact.position.copy(this.vehicle.position)
+    this.contact.position.z=.11
+    this.contact.rotation.z=this.vehicle.model.rotation.z
+    this.world.update(this.elapsed,delta)
+    this.world.rescue.sidingLabel.visible=this.world.rescue.train.phase!=='rescue'
+    this.adventure.update(time)
+    this.updateCamera(delta)
     this.audio.update(this)
-    this.renderer.render(this.scene, this.camera)
-
-    if (delta > 0) {
-      this.frameSamples.push(1 / delta)
-      if (this.frameSamples.length > 90) this.frameSamples.shift()
-      this.fps = this.frameSamples.reduce((sum, value) => sum + value, 0) / this.frameSamples.length
+    const train=this.world.rescue.train
+    if(train.assetLoaded){
+      const detailed=train.group.position.distanceTo(this.camera.position)<26||this.adventure.kind==='ending'
+      train.asset.visible=detailed
+      train.placeholder.visible=!detailed
     }
-    requestAnimationFrame((next) => this.tick(next))
-  }
-
-  getDebugState() {
-    return {
-      ready: true,
-      started: this.started,
-      position: { x: this.vehicle.position.x, y: this.vehicle.position.y, z: this.vehicle.position.z },
-      velocity: { x: this.vehicle.body.velocity.x, y: this.vehicle.body.velocity.y, z: this.vehicle.body.velocity.z },
-      speedKmh: Math.abs(this.vehicle.forwardSpeed) * 3.6,
-      steering: this.vehicle.steering,
-      boosting: this.vehicle.boosting,
-      collisions: this.collisions,
-      camera: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, fov: this.camera.fov },
-      fps: this.fps,
-      render: { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles },
-      bodies: this.physics.bodies.length,
-      dynamicObjects: this.world.dynamic.length,
-      phase2: this.world.rescue.getState(),
-      phase3: this.story.getState(),
-      phase4: this.puzzles.getState(),
-      phase5: {
-        ...this.puzzles.getState(),
-        trainViewOpen: this.trainViewOpen,
-        train: this.world.rescue.train.getState()
-      },
-      wheelContact: this.vehicle.raycast.wheelInfos.map((wheel) => ({
-        contact: wheel.raycastResult.hasHit,
-        suspension: wheel.suspensionLength,
-        engine: wheel.engineForce,
-        steer: wheel.steering
-      })),
-      sleepState: this.vehicle.body.sleepState,
-      input: { ...this.input },
-      touch: this.touchControls.getState(),
-      audio: this.audio.getState()
-    }
+    const hero=this.world.rescue.hero
+    const far=this.world.rescue.captiveGroup.position.distanceToSquared(this.camera.position)>18*18
+    hero.userData.setDetail(!far)
+    this.renderer.render(this.scene,this.camera)
   }
 }

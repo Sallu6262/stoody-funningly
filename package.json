@@ -1,5 +1,5 @@
 {
-  "name": "salman-wajeha-racing",
+  "name": "save-salman",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,13 +7,16 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test"
+    "pretest": "npm run sheets",
+    "test": "node --test",
+    "sheets": "node scripts/content.mjs --bundle",
+    "exam": "node scripts/content.mjs"
   },
   "dependencies": {
     "cannon": "0.6.2",
     "three": "0.164.1"
   },
   "devDependencies": {
-    "vite": "5.4.11"
+    "vite": "7.3.8"
   }
 }

@@ -1,16 +1,13 @@
 import './style.css'
 import { Game } from './game/Game.js'
+import { Adventure } from './game/Adventure.js'
 
-const canvas = document.querySelector('#game-canvas')
-const game = new Game(canvas)
-
-window.__SW_RACING__ = game.debugApi
-
-document.querySelector('#start-button').addEventListener('click', () => {
-  document.querySelector('#intro').classList.add('is-hidden')
-  game.start()
-})
-
-if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  document.documentElement.classList.add('reduced-motion')
+try {
+  const game = new Game(document.querySelector('#game-canvas'))
+  game.adventure = new Adventure(game)
+  if (import.meta.env.VITE_BROWSER_TEST === '1' && location.hostname === '127.0.0.1') window.fixture = game
+} catch (err) {
+  document.querySelector('#mode').textContent = 'Unable to start 3D graphics. Reload or try another browser.'
+  document.querySelector('#start').disabled = true
+  console.error(err)
 }
