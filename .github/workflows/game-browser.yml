@@ -18,6 +18,7 @@ jobs:
       - run: npm ci && npm run build
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node qa/portrait.mjs
       - run: xvfb-run -a node qa/browser.mjs
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
