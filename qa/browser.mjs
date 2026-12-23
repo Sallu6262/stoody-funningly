@@ -26,6 +26,16 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
   try{
     await page.goto(origin,{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.fixture?.elapsed>0)
+    const mode=await page.locator('#game-canvas').getAttribute('data-renderer')
+    console.log('RENDERER',engine.name(),width,mode)
+    if(mode==='cpu'){
+      const colors=await page.evaluate(()=>{
+        const canvas=fixture.canvas
+        const image=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height)
+        return new Set(new Uint32Array(image.data.buffer)).size
+      })
+      assert.ok(colors>20,'Missing software-rendered scene')
+    }
     await snap('start')
     await click('start')
     await snap('story')

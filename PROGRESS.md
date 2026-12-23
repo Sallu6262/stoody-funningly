@@ -30,3 +30,8 @@ Resume by checking the latest CI, assessed browser job, Code Review and Netlify 
 
 ## Retry reconciliation
 244ff11 passed all three browser jobs, deployed smoke check, 13 tests and assessed build. Follow-up review identified the other side of a lost retry. A successful server transition with a lost response left the train stopped and controls hidden after recovery. Reconcile run identity and transitions from terminal to active on any response. Exercise both lost-request and lost-acknowledgement paths, visible HUD and pedals, retained key and a second failure with a normal retry. Verify current PR checks before sign-off.
+
+## Desktop renderer and local validation
+At 26ac4fb all 13 tests, the assessed build and all browser checks passed. GitHub Code Review and Security Review completed without new findings on that revision. Two extra automated Chromium journeys used keyboard and emulated touch steering without moving the car between locations. Both freed Salman. The isolated assessment check recovered from retries lost both before and after the server transition.
+
+Shared Chrome had WebGL disabled. Added a CPU rasterizer with depth testing and near clipping for this configuration and for software-only WebGL drivers. It uses the original scene, camera, physics and quest state. Reduced distant character detail and removed forced supersampling for standard DPI. Initial local validation passed 16 tests and both builds. Check the new five-minute profile and exact PR checks. Release remains gated on physical devices, separate staging certification and owner approval.

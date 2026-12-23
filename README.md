@@ -19,3 +19,9 @@ Use Node 22 and run `npm ci`, then `npm run dev`. Open http://127.0.0.1:5173. Lo
 Run `npm test`, `npm run build`, then `npm run preview`. The GitHub browser workflow runs synthetic journeys in Chromium, Firefox and WebKit. Use its pinned Playwright version and test flags locally for qa/browser.mjs. The test fixture is available only in explicit test builds on loopback. Never use those flags in deployment.
 
 Question changes use [the private import workflow](GOOGLE_SHEETS_SETUP.md). Read [release checks](RELEASE.md), [progress](PROGRESS.md), [agent instructions](AGENTS.md) and [attribution](THIRD_PARTY_NOTICES.md). No production transition is authorized.
+
+## Rendering and profiling
+
+Hardware-accelerated browsers use WebGL 2. Without acceleration, the game can draw the same 3D scene into a 2D canvas using a CPU depth buffer. This mode uses flat lighting, simpler contact shadows and a lightweight locomotive. It keeps the driving controls, physics, questions and clock unchanged. Use `?renderer=cpu` to test software drawing, or `?renderer=webgl` to request WebGL for comparison. If WebGL is unavailable the software path remains active. The canvas has a data-renderer attribute for checking which mode started.
+
+The performance workflow runs separate 1280 × 720 and 390 × 844 profiles and records the renderer, backing resolution, actual rendered frame count, frame intervals, and five cold and warm load trials. Browser viewport tests are separate from physical-device sign-off.

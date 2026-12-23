@@ -11,7 +11,7 @@ export function bakeScenery(scene,world,objects) {
   const sun=new THREE.Vector3(-14,-19,30).normalize()
   const color=new THREE.Color(), tint=new THREE.Color()
   for(const mesh of objects){
-    if(!mesh.isMesh||moving.has(mesh)||!mesh.visible||!mesh.material.isMeshStandardMaterial||
+    if(!mesh.isMesh||moving.has(mesh)||!mesh.visible||(!mesh.material.isMeshStandardMaterial&&!mesh.isInstancedMesh)||
        mesh.material.transparent||lights.has(mesh.material)||mesh.material.map)continue
     const geometry=mesh.geometry
     const {position:xyz,normal:n}=geometry.attributes

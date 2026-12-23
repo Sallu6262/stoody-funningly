@@ -33,6 +33,7 @@ export class TrainController {
     this.scene = scene
     this.captiveGroup = captiveGroup
     this.captivePosition = captivePosition
+    this.useDetailedModel=true
     this.trackY = captivePosition.y
     this.startX = -39
     this.impactX = captivePosition.x - 5.15
@@ -169,7 +170,7 @@ export class TrainController {
   }
 
   resetForPaper() {
-    if(!this.requested){
+    if(this.useDetailedModel&&!this.requested){
       this.requested=true
       this.loadLocomotive()
     }

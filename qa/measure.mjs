@@ -16,7 +16,7 @@ const server=createServer((req,res)=>{
 server.listen(4225,'127.0.0.1')
 const browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
 const width=Number(process.env.WIDTH||1280)
-const result={width,device:'GitHub Actions Chromium SwiftShader',trials:[]}
+const result={width,device:'Chromium with SwiftShader available',trials:[]}
 for(let i=0;i<5;i++){
   const page=await browser.newPage({viewport:{width,height:width===390?844:720},hasTouch:width===390})
   const cdp=await page.context().newCDPSession(page)
@@ -41,6 +41,7 @@ for(let i=0;i<5;i++){
   await page.waitForFunction(()=>fixture.adventure.kind==='drive')
   const metrics=await page.evaluate(async()=>{
     const game=fixture
+    const firstFrame=game.renderer.info.render.frame
     let distance=0
     const intervals=[]
     const t0=performance.now()
@@ -60,7 +61,11 @@ for(let i=0;i<5;i++){
     }
     if(game.adventure.kind!=='drive')throw Error('Benchmark left driving mode')
     intervals.sort((a,b)=>a-b)
-    return {distance,quality:game.quality,ms:last-t0,fps:intervals.length*1000/(last-t0),p95:intervals[Math.floor(.95*intervals.length)],phase:game.adventure.session.run.phase,renderer:game.renderer.info.render}
+    const frames=game.renderer.info.render.frame-firstFrame
+    return {distance,quality:game.quality,ms:last-t0,frames,callbacks:intervals.length,
+      fps:frames*1000/(last-t0),p95:intervals[Math.floor(.95*intervals.length)],
+      mode:game.canvas.dataset.renderer,buffer:[game.canvas.width,game.canvas.height],
+      phase:game.adventure.session.run.phase,renderer:game.renderer.info.render}
   })
   Object.assign(result,metrics)
 }

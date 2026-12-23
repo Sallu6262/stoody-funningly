@@ -46,6 +46,18 @@ export function makeSalman(){
     part(body,denim,side*.135,0,.455,.126,.132,.36)
     part(body,hair,side*.14,-.052,.114,.136,.20,.115)
   }
-  body.userData={arms,head}
+  const distant=new THREE.SphereGeometry(1,6,4)
+  const parts=[]
+  body.traverse(child=>{if(child.geometry===ball)parts.push(child)})
+  let detailed=true
+  function setDetail(close){
+    if(detailed===close)return
+    detailed=close
+    for(const part of parts){
+      part.geometry=close?ball:distant
+      part.visible=close||part.scale.lengthSq()>.03
+    }
+  }
+  body.userData={arms,head,setDetail}
   return body
 }

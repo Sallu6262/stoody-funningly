@@ -7,7 +7,7 @@ try {
   game.adventure = new Adventure(game)
   if (import.meta.env.VITE_BROWSER_TEST === '1' && location.hostname === '127.0.0.1') window.fixture = game
 } catch (err) {
-  document.querySelector('#mode').textContent = '3D graphics unavailable. Enable WebGL 2 and reload.'
+  document.querySelector('#mode').textContent = 'Unable to start 3D graphics. Reload or try another browser.'
   document.querySelector('#start').disabled = true
   console.error(err)
 }

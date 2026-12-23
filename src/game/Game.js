@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { bakeScenery } from './bakeScenery.js'
+import { CanvasRenderer } from './CanvasRenderer.js'
 import CANNON from 'cannon'
 import { World } from './World.js'
 import { Vehicle } from './Vehicle.js'
@@ -8,7 +9,6 @@ import { SoundManager } from './SoundManager.js'
 
 export class Game {
   constructor(canvas) {
-    this.canvas = canvas
     this.started = false
     this.collisions = 0
     this.lastCollisionAt = 0
@@ -38,18 +38,41 @@ export class Game {
     this.camera.position.set(-13, -11, 6.2)
     this.cameraTarget = new THREE.Vector3(-4, -1, 0.7)
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.05
-    this.renderer.shadowMap.enabled = true
+    const mode=new URLSearchParams(location.search).get('renderer')
+    let context=mode==='cpu'?null:canvas.getContext('webgl2',{
+      alpha:false,antialias:false,powerPreference:'high-performance',
+      failIfMajorPerformanceCaveat:mode!=='webgl'
+    })
+    // CPU-backed WebGL implementations spend most of their time emulating
+    // shader pipelines. Prefer the flat-shaded path there. No device data leaves
+    // the browser. Keep the explicit WebGL override for rendering comparisons.
+    if(context&&mode!=='webgl'){
+      const ext=context.getExtension('WEBGL_debug_renderer_info')
+      if(ext&&/SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(context.getParameter(ext.UNMASKED_RENDERER_WEBGL))){
+        context.getExtension('WEBGL_lose_context')?.loseContext()
+        const replacement=canvas.cloneNode(false)
+        canvas.replaceWith(replacement)
+        canvas=replacement
+        context=null
+      }
+    }
+    this.canvas=canvas
+    this.software=!context
+    this.renderer=context?new THREE.WebGLRenderer({canvas,context}):new CanvasRenderer(canvas)
+    canvas.dataset.renderer=context?'webgl':'cpu'
+    if(context){
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+      this.renderer.toneMappingExposure = 1.05
+      this.renderer.shadowMap.enabled = true
+    }
     this.compactDevice = window.innerWidth <= 720 || window.matchMedia('(pointer: coarse)').matches
     if (this.compactDevice) {
       this.cameraZoom = 1.6
       this.cameraElevation = 7.5
     }
-    this.renderer.shadowMap.type = this.compactDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
-    this.renderer.setClearColor(0x94d7e9)
+    if(context)this.renderer.shadowMap.type = this.compactDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
+    if(context)this.renderer.setClearColor(0x94d7e9)
 
     this.physics = new CANNON.World()
     this.physics.gravity.set(0, 0, -13)
@@ -62,6 +85,10 @@ export class Game {
     this.addLights()
     this.world = new World(this.scene, this.physics)
     this.scenery=this.scene.children.slice()
+    if(this.software){
+      bakeScenery(this.scene,this.world,this.scenery)
+      this.world.rescue.train.useDetailedModel=false
+    }
     this.vehicle = new Vehicle({
       scene: this.scene,
       world: this.physics,
@@ -229,9 +256,10 @@ export class Game {
     const height = window.innerHeight
     const compact = width <= 720 || window.matchMedia('(pointer: coarse)').matches
     const maxDpr = compact ? 1.15 : 1.5
-    const density=Math.min(Math.max(window.devicePixelRatio,compact?1:1.18),maxDpr)
-    this.renderer.setPixelRatio(this.quality===1?density:Math.max(.5,density*this.quality))
-    this.renderer.setSize(width, height, false)
+    const density=Math.min(Math.max(window.devicePixelRatio,1),maxDpr)
+    if(this.software)this.renderer.resize(width,height)
+    else this.renderer.setPixelRatio(this.quality===1?density:Math.max(.5,density*this.quality))
+    if(!this.software)this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
     
@@ -245,7 +273,7 @@ export class Game {
     this.elapsed+=delta
     this.touchControls.update()
     if(!this.isDrivingBlocked()){
-      if(this.quality>.48){
+      if(!this.software&&this.quality>.48){
         this.slowFrames=Math.max(0,this.slowFrames+(delta>(this.compactDevice ? .036:.023)?1:-1))
         if(this.slowFrames>=24){
           if(this.quality===1)bakeScenery(this.scene,this.world,this.scenery)
@@ -264,7 +292,7 @@ export class Game {
       }
     }
     this.vehicle.syncVisuals()
-    this.contact.visible=!this.renderer.shadowMap.enabled
+    this.contact.visible=this.software||!this.renderer.shadowMap.enabled
     this.contact.position.copy(this.vehicle.position)
     this.contact.position.z=.11
     this.contact.rotation.z=this.vehicle.model.rotation.z
@@ -279,6 +307,9 @@ export class Game {
       train.asset.visible=detailed
       train.placeholder.visible=!detailed
     }
+    const hero=this.world.rescue.hero
+    const far=this.world.rescue.captiveGroup.position.distanceToSquared(this.camera.position)>18*18
+    hero.userData.setDetail(!far)
     this.renderer.render(this.scene,this.camera)
   }
 }
