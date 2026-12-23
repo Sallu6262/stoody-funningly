@@ -1,0 +1,29 @@
+name: Game browser
+on:
+  push:
+    branches: [release/save-salman]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_PUZZLE_API_MODE: mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node qa/browser.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-game
+          path: evidence/
+          retention-days: 7

@@ -1,9 +1,9 @@
 [build]
-  command = "npm run build"
+  command = "VITE_PUZZLE_API_MODE=mock npm run build"
   publish = "dist"
 
 [functions]
-  directory = "netlify/functions"
+  directory = "preview-functions"
 
 [[redirects]]
   from = "/api/puzzle/paper"
