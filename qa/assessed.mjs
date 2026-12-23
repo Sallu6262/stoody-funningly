@@ -103,8 +103,9 @@ try{
   assert.equal(run.phase,'drive')
   await click('next')
   await kind('drive')
-  assert.equal(await page.locator('#play').isVisible(),true)
-  assert.equal(await page.locator('#brake').isVisible(),true)
+  // The HUD wrapper has zero height because its children are fixed.
+  await page.locator('#time').waitFor({state:'visible'})
+  await page.locator('#brake').waitFor({state:'visible'})
   assert.equal(await page.evaluate(()=>fixture.world.rescue.train.phase),'tracking')
   assert.equal(await page.locator('.earned').count(),1)
   assert.equal(run.keys,1)
