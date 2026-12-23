@@ -2,6 +2,8 @@
 
 Drive through Valley Railway, collect three exam keys and free Salman before Rayyan and Umair’s train arrives. Built with Three.js and Cannon.
 
+[Screenshots and verification](docs/verification.md) · [Illustrated character](art/salman.png)
+
 ## Play locally
 
 Use Node 22 and run `npm ci`, then `npm run dev`. Open http://127.0.0.1:5173. Local, branch and PR builds use public synthetic practice content. No credentials required.

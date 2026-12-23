@@ -14,7 +14,7 @@ try{
   const set=structuredClone(practice)
   set.version='exam-sandbox'
   set.quests[0].mode='manual'
-  let run,starts=0,submits=0
+  let run,starts=0,submits=0,retries=0
   const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   await page.route('**/*',async route=>{
@@ -25,6 +25,7 @@ try{
       return route.continue()
     }
     const event=req.postDataJSON()
+    if(event.type==='retry'&&++retries===1)return route.abort()
     const now=Date.now()
     if(event.type==='start'){
       starts++
@@ -81,7 +82,27 @@ try{
   await kind('award')
   assert.equal(await page.locator('.earned').count(),1)
   assert.equal(starts,1)
+  await click('next')
+  await kind('drive')
+  run.due=Date.now()-100
+  await page.evaluate(()=>{
+    fixture.reduced=false
+    fixture.adventure.session.run.due=Date.now()-100
+  })
+  await kind('failed')
+  assert.equal(await page.evaluate(()=>fixture.world.rescue.train.phase),'failed')
+  await click('next')
+  await kind('error')
+  await click('next')
+  await kind('failed')
+  assert.equal(await page.innerText('#next'),'Retry')
+  await click('next')
+  await kind('drive')
+  assert.equal(run.keys,1)
+  assert.equal(retries,2)
+  assert.equal(starts,1)
   assert.deepEqual(errors,[])
+  console.log('PASS interrupted retry after animated failure and recovery with one key')
   console.log('PASS assessed recovery, blocked storage/media, duplicate submit, paused review, rejection and approval')
 } finally {
   await browser.close()

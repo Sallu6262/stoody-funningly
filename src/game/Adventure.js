@@ -150,7 +150,7 @@ export class Adventure {
       $('target').textContent=s.phase==='review'?'Awaiting examiner':this.destination.name
       $('action').hidden=true
       this.lastHud=0
-      if(s.phase==='failed'||s.phase==='won')return this.finish(s.phase,type==='read'&&!prior)
+      if(s.phase==='failed'||s.phase==='won')return this.finish(s.phase,type==='read'&&(!prior||prior.phase===s.phase))
       if(s.phase==='review'){
         this.draft=Object.create(null)
         if(!s.feedback)this.dialog('review','Sent to examiner','Clock paused','Your answer is under review. Explore the valley while you wait.','Explore',()=>this.drive(),'Check now',()=>this.send('read'))

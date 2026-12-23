@@ -22,3 +22,8 @@ Reviewed the original ten-second cab clip visually and by ear on 4d9e600. It con
 
 ## Browser and review checkpoint
 The preview smoke test initially blocked audio and the provider toolbar. Review identified the same audio allowlist problem. Permit local game audio only, suppress the toolbar in automated tests, block grading and all external services. Checked successfully on 42284ad and d6d8574 in Chromium. All 12 browser and viewport combinations passed on both, including keyboard travel to the first quest, persisted victory, immediate replay, timeout in film, reload and retry. Extended tests cover interrupted assessed submit with blocked storage, manual review, touch travel and railway approaches. Next verify those jobs on this commit and record profile 51342451353. No live connections or student records.
+
+## Verification and recovery checkpoint
+7254ec0 passed 13 tests, production build, all browser jobs and isolated preview check. The original train story remains intact. See docs/verification.md for measured timings, screenshots and device limitations. The reviewer identified a failure after a dropped retry. Confirmed that timeout ignores repeated calls after the train has stopped. Reads restoring an unchanged terminal state now reopen the dialog directly. New interrupted-retry regression in qa/assessed.mjs.
+
+Resume by checking the latest CI, assessed browser job, Code Review and Netlify preview for PR 1. Do not authorize production based on software rendering. Verify physical phones and reference desktop, staging workbook capacity, naming and final owner approval per RELEASE.md. Live data, main and production have not been changed by this work.
