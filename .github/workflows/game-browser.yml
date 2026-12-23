@@ -49,6 +49,9 @@ jobs:
           test -n "$url"
           unset GH_TOKEN
           PREVIEW_URL="$url" node qa/preview.mjs
+      - if: matrix.engine == 'chromium'
+        name: Assessed UI against synthetic examiner
+        run: VITE_GAME_MODE=assessed npm run build && node qa/assessed.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -28,7 +28,7 @@ export class Adventure {
     game.scene.add(this.marker)
     this.drawKeys(0)
     this.pressed=false
-    this.draft={}
+    this.draft=Object.create(null)
     this.lastHud=0
     this.poll=0
     this.busy=false
@@ -69,6 +69,7 @@ export class Adventure {
     if(!video.getAttribute('src')) video.src='/assets/train-cinema.mp4'
     video.muted=this.game.audio.muted
     $('video-note').textContent=this.session.run?'The countdown continues during the film.':'Rayyan and Umair are on their way.'
+    $('film-time').textContent=''
     $('cinema').showModal()
     video.play().catch(()=>{})
   }
@@ -133,7 +134,7 @@ export class Adventure {
         return
       }
       if(type==='start'||type==='retry'||!prior){
-        this.draft={}
+        this.draft=Object.create(null)
         this.game.started=true
         this.game.reset()
         $('welcome').hidden=true
@@ -151,10 +152,10 @@ export class Adventure {
       this.lastHud=0
       if(s.phase==='failed'||s.phase==='won')return this.finish(s.phase,type==='read'&&!prior)
       if(s.phase==='review'){
-        this.draft={}
+        this.draft=Object.create(null)
         if(!s.feedback)this.dialog('review','Sent to examiner','Clock paused','Your answer is under review. Explore the valley while you wait.','Explore',()=>this.drive(),'Check now',()=>this.send('read'))
       } else if(prior&&s.keys>prior.keys){
-        this.draft={}
+        this.draft=Object.create(null)
         this.dialog('award','Quest complete','Key '+s.keys+' of 3',s.keys===3?'All keys collected. Drive to the rescue siding beside Salman.':'Next stop, '+this.destination.name+'. Follow the gold marker.','Keep driving',()=>this.drive())
       } else if(s.phase==='station' && type==='arrive') {
         const q=this.session.set.quests[s.keys]
@@ -202,13 +203,17 @@ export class Adventure {
           input.checked=this.draft[f.id]===option
           label.append(input,document.createTextNode(option))
         } else {
-          if(f.type==='number'){input.type='number';input.step='any';input.inputMode='decimal'}
+          if(f.type==='number'){
+            input.inputMode='decimal'
+            input.type='number'
+            input.step='any'
+          }
           input.maxLength=f.limit
           input.setAttribute('aria-label',f.label)
           input.value=this.draft[f.id]||''
           label.append(input)
         }
-        input.oninput=()=>{this.draft[f.id]=input.value;input.setCustomValidity(input.value.trim()?'':'Enter an answer')}
+        input.oninput=()=>{this.draft[f.id]=input.value;input.setCustomValidity(!input.value.trim()?'Enter an answer':input.value.length>f.limit?'Use at most '+f.limit+' characters':'')}
         field.append(label)
       }
       $('questions').append(field)
@@ -269,10 +274,11 @@ export class Adventure {
     if(this.kind!=='error'&&!this.busy&&((left<=0&&s.phase!=='review')||(s.phase==='review'&&now>=this.poll)))this.send('read')
     const train=this.rail.train
     train.setTimerProgress(1-left/(this.session.set.seconds*1000),Math.ceil(left/1000),s.phase==='review'?'paused':'running')
-    this.marker.children[1].position.z=4.6+Math.sin(now*.004)*.26
+    if(!this.game.reduced)this.marker.children[1].position.z=4.6+Math.sin(now*.004)*.26
     if(now-this.lastHud<100)return
     this.lastHud=now
     const stamp=format(left)
+    if($('cinema').open)$('film-time').textContent=s.phase==='review'?'Paused':stamp
     if($('time').textContent!==stamp)$('time').textContent=stamp
     if(['paper','brief','award'].includes(this.kind))$('inside').textContent=stamp
     $('clock-label').textContent=s.phase==='review'?'Paused':'Train arrives'

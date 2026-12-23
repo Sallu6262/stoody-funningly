@@ -79,7 +79,7 @@ export class Game {
     this.obstacles=this.scene.children.filter(o=>o.isMesh&&!o.isInstancedMesh&&o.position.z>1&&o.geometry.type==='BoxGeometry')
     this.setupInput()
     this.resize()
-    window.addEventListener('resize',()=>this.resize())
+    window.addEventListener('resize',()=>{this.pauseDriving();this.resize()})
     this.tick=this.tick.bind(this)
     requestAnimationFrame(this.tick)
   }
@@ -144,6 +144,7 @@ export class Game {
   reset(yaw=Math.atan2(5,-22.5)){
     this.pauseDriving()
     this.vehicle.reset(undefined,yaw)
+    this.accumulator=0
     this.cameraOrbitOffset=0
     this.cameraZoom=this.touchControls.touchMode?1.48:1.18
     this.cameraElevation=this.touchControls.touchMode?6.7:4.1
@@ -181,8 +182,8 @@ export class Game {
       const portrait=camera.aspect<.88
       const motion=this.reduced?0:Math.sin(this.elapsed*.35)*.36
       camera.position.set(-3.8+motion,-23.4,portrait?4.1:3.15)
-      camera.fov=portrait?61:41
-      camera.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.196,portrait?-innerHeight*.22:0,innerWidth,innerHeight)
+      camera.fov=portrait?THREE.MathUtils.clamp(2*Math.atan(.331/camera.aspect)*180/Math.PI,56,85):41
+      camera.setViewOffset(innerWidth,innerHeight,portrait?innerWidth*.042:-innerWidth*.196,portrait?-innerHeight*.22:0,innerWidth,innerHeight)
       camera.lookAt(-9,-18,.72)
       return
     }
@@ -268,6 +269,7 @@ export class Game {
     this.contact.position.z=.11
     this.contact.rotation.z=this.vehicle.model.rotation.z
     this.world.update(this.elapsed,delta)
+    this.world.rescue.sidingLabel.visible=this.world.rescue.train.phase!=='rescue'
     this.adventure.update(time)
     this.updateCamera(delta)
     this.audio.update(this)

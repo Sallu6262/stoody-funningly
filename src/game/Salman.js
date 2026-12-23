@@ -21,7 +21,11 @@ export function makeSalman(){
   part(head,hair,0,.055,.255,.46,.39,.34)
   for(let i=0;i<5;i++)part(head,hair,-.22+i*.102,-.23,.325+i*.029,.237,.157,.116,-.27)
   part(head,skin,0,-.363,-.057,.069,.089,.088)
-  part(head,0x7a3d36,0,-.331,-.208,.116,.025,.026)
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(.111,.018,6,12,1.98),new THREE.MeshStandardMaterial({color:0x6c332a}))
+  smile.rotation.z=Math.PI*1.5-.99
+  smile.scale.y=.47
+  smile.position.set(0,-.34,-.179)
+  head.add(smile)
   part(head,0x543027,0,-.239,-.349,.133,.047,.052)
   const arms=[]
   for(const side of [-1,1]){
@@ -38,6 +42,7 @@ export function makeSalman(){
     body.add(arm);arms.push(arm)
     part(arm,shirt,0,0,-.18,.111,.126,.24)
     part(arm,skin,0,0,-.418,.085,.086,.154)
+    part(arm,skin,0,-.012,-.575,.09,.09,.095)
     part(body,denim,side*.135,0,.455,.126,.132,.36)
     part(body,hair,side*.14,-.052,.114,.136,.20,.115)
   }

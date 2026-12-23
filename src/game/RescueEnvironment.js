@@ -116,6 +116,7 @@ export class RescueEnvironment {
   }
 
   resetLocks() {
+    this.heroShadow.visible=false
     this.ties.visible=true
     this.hero.position.set(-.7,0,.51)
     this.hero.quaternion.copy(this.restRotation)
@@ -150,7 +151,9 @@ export class RescueEnvironment {
 
     for (const railY of [8.27, 9.73]) {
       this.mesh(new THREE.BoxGeometry(74, 0.13, 0.16), this.railMaterial, [1, railY, 0.245])
-      this.addCollider([74, 0.14, 0.16], [1, railY, 0.245], 'rail')
+      // Leave both marked crossings level so even slow approaches clear the rails.
+      for(const [center,length] of [[-32.5,7],[0,46],[33.5,9]])
+        this.addCollider([length,.14,.16],[center,railY,.245],'rail')
     }
 
     for (const crossingX of [-26, 26]) {
@@ -193,6 +196,11 @@ export class RescueEnvironment {
     this.trainBody=this.addCollider([6.5,2.6,3.2],[-39,9,1.6],'railway')
     this.trainBody.type=CANNON.Body.KINEMATIC
 
+    this.heroShadow=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x152e32,transparent:true,opacity:.23,depthWrite:false}))
+    this.heroShadow.scale.y=.65
+    this.heroShadow.position.set(0,-2.15,.026)
+    this.heroShadow.visible=false
+    group.add(this.heroShadow)
     this.hero = makeSalman()
     this.hero.position.set(-.7,0,.51)
     this.hero.rotation.y=Math.PI/2
@@ -216,7 +224,7 @@ export class RescueEnvironment {
       this.mesh(new THREE.SphereGeometry(0.11, 8, 6), lightMaterial, [7.45 + i * 0.35, 11.55, 0.92])
       this.consoleLights.push(lightMaterial)
     }
-    this.addLabel('Rescue Siding', 'Stop here to rescue', [7.8, 12.0, 2.0], [3.8, 1.3], ['#173a3f', '#ffc857'])
+    this.sidingLabel=this.addLabel('Rescue Siding', 'Stop here to rescue', [7.8, 12.0, 2.0], [3.8, 1.3], ['#173a3f', '#ffc857'])
   }
 
   buildLock(parent, position, index) {
@@ -301,6 +309,7 @@ export class RescueEnvironment {
     if(this.train.phase==='rescue'){
       const f=THREE.MathUtils.smoothstep(t,.78,1.85)
       this.locks.forEach((l,i)=>{l.visible=t<.48+i*.28})
+      this.heroShadow.visible=t>=2.45
       this.ties.visible=t<.92
       this.hero.position.set(-.7*(1-f),-2.15*THREE.MathUtils.smoothstep(t,1.48,2.7),.51*(1-f)+Math.sin(f*Math.PI)*.35)
       this.hero.quaternion.copy(this.restRotation).slerp(this.upright,f)

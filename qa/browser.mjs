@@ -33,6 +33,7 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
     await kind('drive')
     await page.waitForTimeout(600)
     await snap('drive')
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
     if(width===1280){
       await page.keyboard.down('w')
       await page.waitForFunction(()=>fixture.vehicle.speed>1)
@@ -46,17 +47,27 @@ for(const [width,height] of [[1280,720],[390,844],[844,390],[320,640]]){
       const touch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
       await touch('touchStart',[{x:width/2,y:height*.29}])
       await page.waitForFunction(()=>fixture.touchControls.active&&fixture.vehicle.speed>.2)
-      await touch('touchEnd',[])
+      await touch('touchCancel',[])
       await page.waitForFunction(()=>!fixture.touchControls.active)
       await click('reset-car')
+      if(width===390){
+        await page.waitForTimeout(1000)
+        await touch('touchStart',[{x:width/2,y:height*.32}])
+        await kind('brief')
+        await touch('touchEnd',[])
+        await click('next')
+        await kind('drive')
+        await click('reset-car')
+      }
     }
     if(width===1280||width===390){
-      if(width!==1280)await travel(0,-10)
+      const drove=width===1280||engine===chromium
+      if(!drove)await travel(0,-10)
       await page.waitForTimeout(500)
       assert.equal(await page.locator('#action').isVisible(),false)
       const sites=[[-28,-13],[4,29.8],[29,-5]]
       for(const [i,pos] of sites.entries()){
-        if(i!==0||width!==1280){
+        if(i!==0||!drove){
           await travel(...pos)
           await kind('brief')
           await click('next')
